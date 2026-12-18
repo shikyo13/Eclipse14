@@ -1,0 +1,8 @@
+/build/
+__pycache__/
+*.3mf
+*.gcode*
+*.stl
+*.step
+.venv/
+*.log
