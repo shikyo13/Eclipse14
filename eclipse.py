@@ -24,13 +24,13 @@ import trimesh
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / 'build'
-PROJECT = OUT / 'Eclipse14-X1C.3mf'
+PROJECT = OUT / 'Eclipse14-V5-X1C.3mf'
 sys.path.insert(0, str(ROOT))
 
 import helix_click as hc
 import model as m
 
-# --- V4 Geometry Constants ---
+# --- V5 Geometry Constants ---
 FOOT_EXT = 14.5                                       # extended dedicated grip base (z = -14.5 .. 0.0)
 COLLAR_H = 1.70                                       # smooth Green upper index collar (z = -1.70 .. 0.0)
 SLEEVE_TOP = -COLLAR_H                                # -1.70 mm
@@ -41,14 +41,23 @@ DRAWER_H_V4 = m.PITCH - m.SHELF - 2 * GAP_Z_V4        # 18.90 mm
 # Magnet Spine & Tunnel (+Y column)
 SPINE_SKIN_Y = 1.05                                   # solid inner wall between bay (17.80) and tunnel (18.85)
 TUNNEL_Y0 = m.FACE_Y + SPINE_SKIN_Y                   # 18.85 mm
-SPINE_THICK = 3.35                                    # encloses 3.175 mm magnet
-TUNNEL_Y1 = TUNNEL_Y0 + SPINE_THICK + 0.35            # 22.55 mm
-SPINE_HALF_X = 5.55                                   # 11.10 mm wide spine
-TUNNEL_HALF_X = 5.75                                  # 0.20 mm clearance per side
+SPINE_THICK = 4.00
+BACKING = 0.60
+SLIDE_GAP = 0.23
+TUNNEL_Y1 = TUNNEL_Y0 + SPINE_THICK + 2 * SLIDE_GAP
+SPINE_HALF_X = 6.10
+TUNNEL_HALF_X = SPINE_HALF_X + 0.25
+BAR_HALF = 15.75
+BAR_HEIGHT = 2.60
+LOCK_Z = -9.30
+ARM_WIDTH = 1.45
+ARM_ROOT = 3.60
+DETENT = 0.45
+PULL_Z = -6.0
 TUNNEL_TOP_Z = 6 * m.PITCH + m.SHELF + GAP_Z_V4 + m.MAGNET_Z + m.MAGNET_D / 2 + 2.2  # 144.45 mm
 
 # Foot Boss & Knurled Sleeve Bayonet Lock (zero Z-bending tabs; locked rotationally by Spine key tongue!)
-BOSS_R = 25.00                                        # solid encloses spine tunnel (corner r = 23.27 -> 1.73 mm wall!)
+BOSS_R = 25.00
 BOSS_LUG_R = 26.45                                    # 5 stout lugs on Green foot boss
 SLEEVE_BORE_CLEAR = 26.65                             # main clearance bore inside Purple knurled sleeve
 SLEEVE_SHELF_R = 25.20                                # inward bayonet shelf radius inside sleeve
@@ -219,14 +228,18 @@ def boss_lug_solid(angle_deg: float) -> cq.Solid:
     return raw_lug.intersect(keep_envelope)
 
 
-def frame_v4_solid() -> cq.Solid:
-    """Seamless V4 Frame with:
-    - Smooth 1.70 mm Green upper index collar (Ø59.6 mm, with lock/unlock ticks)
-    - 12.80 mm 5-lug bayonet foot boss (Ø50.0 mm core, flat bottom at z = -14.50 mm for the 45-deg raft/supports)
-    - Internal +Y blind tunnel for the 7-Socket Magnet Spine
-    - Full round uphill Night (-X) shelves + 45-deg beveled Day (+X) shelf noses
-    - Preserved full round TOP_CAP
-    """
+def keyway(sleeve=False):
+    # The bar is a loose sliding fit in the frame. Its two ends index
+    # the grip more closely to reduce backlash without binding the shaft.
+    dx = 0.15 if sleeve else 0.25
+    dy = 0.15 if sleeve else SLIDE_GAP + 0.08
+    return m.box(-BAR_HALF-dx, BAR_HALF+dx, TUNNEL_Y0+SLIDE_GAP-dy, TUNNEL_Y1-SLIDE_GAP+dy,
+                 SLEEVE_BOT - 1.0, SLEEVE_BOT + BAR_HEIGHT + 0.50).intersect(
+        m.cyl(27.95, SLEEVE_BOT - 2, SLEEVE_BOT + 4))
+
+
+def frame_solid() -> cq.Solid:
+    """One tilted frame with a blind spine channel and full top disc."""
     c_cfg = m.CONCEPTS["push"]
     body_top = m.LEVELS * m.PITCH + m.SHELF
     cap_top = body_top + m.TOP_CAP
@@ -242,22 +255,10 @@ def frame_v4_solid() -> cq.Solid:
     lugs = [boss_lug_solid(ang) for ang in FOOT_BAYO_ANGLES]
     foot = collar.fuse(boss, *lugs)
 
-    # Pill-containment shelves (full uphill Night -X; 45-deg beveled nose on Day +X)
-    shelves = []
-    for i in range(m.LEVELS + 1):
-        z0, z1 = i * m.PITCH, i * m.PITCH + m.SHELF
-        full_s = m.double_d(m.FRAME_R, m.FACE_Y + 1.0, z0, z1)
-        if 1 <= i <= m.LEVELS - 1:
-            x_edge, x_nose = m.SHELF_EDGE, m.SHELF_EDGE + m.SHELF
-            keep_box = m.box(-30, x_nose, -60, 60, z0 - 1, z1 + 1)
-            bevel_45 = (cq.Workplane("XZ").polyline([
-                (x_edge, z0 - 0.05), (x_nose + 0.5, z0 - 0.05), (x_nose + 0.5, z1 + 0.45)
-            ]).close().extrude(80).translate(cq.Vector(0, -40, 0)).val())
-            shelves.append(full_s.intersect(keep_box).cut(bevel_45))
-        elif i == m.LEVELS:
-            shelves.append(full_s.intersect(m.box(-m.SHELF_EDGE, m.SHELF_EDGE, -60, 60, z0 - 1, z1 + 1)))
-        else:
-            shelves.append(full_s)
+    # Mirror both ends through X=0. The lower column starts every shelf
+    # in the tilted print, including the full underside of the round cap.
+    shelves = [m.double_d(m.FRAME_R, m.FACE_Y + 1.0, i*m.PITCH, i*m.PITCH+m.SHELF)
+               for i in range(m.LEVELS+1)]
 
     cap = (cq.Workplane("XY").workplane(offset=body_top).circle(m.FRAME_R)
            .extrude(m.TOP_CAP).edges(">Z").chamfer(1.0).val())
@@ -285,16 +286,13 @@ def frame_v4_solid() -> cq.Solid:
 
     # Internal blind tunnel for 7-Socket Magnet Spine + bottom T-key pocket
     tunnel = m.box(-TUNNEL_HALF_X, TUNNEL_HALF_X, TUNNEL_Y0, TUNNEL_Y1, SLEEVE_BOT - 1.0, TUNNEL_TOP_Z)
-    r1 = (cq.Workplane("XZ").polyline([
-        (-TUNNEL_HALF_X - 1, TUNNEL_TOP_Z - 1.8), (-TUNNEL_HALF_X - 1, TUNNEL_TOP_Z + 1), (-TUNNEL_HALF_X + 1.8, TUNNEL_TOP_Z + 1)
-    ]).close().extrude(10).translate(cq.Vector(0, TUNNEL_Y0 - 2, 0)).val())
-    r2 = (cq.Workplane("XZ").polyline([
-        (TUNNEL_HALF_X + 1, TUNNEL_TOP_Z - 1.8), (TUNNEL_HALF_X + 1, TUNNEL_TOP_Z + 1), (TUNNEL_HALF_X - 1.8, TUNNEL_TOP_Z + 1)
-    ]).close().extrude(10).translate(cq.Vector(0, TUNNEL_Y0 - 2, 0)).val())
-    tunnel = tunnel.cut(r1, r2)
-    # Foot recess for Spine base + bottom lever pry pockets + top Ø2.6 mm Spine push-out pin hole!
-    foot_recess = m.box(-7.20, 7.20, TUNNEL_Y0 - 0.45, 28.0, SLEEVE_BOT - 1.0, SLEEVE_BOT + 2.25)
-    spine_push_hole = m.cyl(1.30, TUNNEL_TOP_Z - 2.0, cap_top + 1.0, 0.0, (TUNNEL_Y0 + TUNNEL_Y1) / 2)
+    # The flat-printed arms engage shallow pockets reached only at full travel.
+    # The rounded nose on each arm also cams it back in during extraction.
+    pockets = [m.cyl_y(1.27, TUNNEL_Y0, TUNNEL_Y1, side * (SPINE_HALF_X + DETENT - 0.95), LOCK_Z)
+               for side in (-1, 1)]
+    foot_recess = keyway()
+    cuts.extend(pockets)
+    spine_push_hole = m.cyl(1.70, TUNNEL_TOP_Z - 2.0, cap_top + 1.0, 0.0, (TUNNEL_Y0 + TUNNEL_Y1) / 2)
     cuts += [tunnel, foot_recess, spine_push_hole]
 
     # Catch grooves & snap channels (-Y column)
@@ -311,41 +309,42 @@ def frame_v4_solid() -> cq.Solid:
 
 
 def magnet_spine_solid() -> cq.Solid:
-    """Green 7-Socket Magnet Spine (prints flat on Plate 1 with +Y backing face on the build plate: zero overhangs!).
-    Its bottom T-plate carries an anti-rotation tongue (y up to 27.3 mm) that locks into the Purple Knurled Sleeve!
-    """
-    y0 = TUNNEL_Y0 + 0.12                             # 18.97 mm
-    y1 = y0 + SPINE_THICK                             # 22.32 mm (this +Y face lies flat on the build plate!)
-    z_bot = SLEEVE_BOT + 0.15                         # -14.35 mm
+    """Flat spine with relieved socket rims, in-plane flexures and a keyed foot."""
+    y0 = TUNNEL_Y0 + SLIDE_GAP
+    y1 = y0 + SPINE_THICK
+    z_bot = SLEEVE_BOT + 0.15
     z_top = TUNNEL_TOP_Z - 0.45
-
-    bar = m.box(-SPINE_HALF_X, SPINE_HALF_X, y0, y1, z_bot + 2.0, z_top).cut(
-        cq.Workplane("XZ").polyline([(-7, z_top - 2.0), (-7, z_top + 1), (-3.55, z_top + 1)]).close().extrude(20).translate(cq.Vector(0, y0 - 5, 0)).val(),
-        cq.Workplane("XZ").polyline([(7, z_top - 2.0), (7, z_top + 1), (3.55, z_top + 1)]).close().extrude(20).translate(cq.Vector(0, y0 - 5, 0)).val(),
-    )
-    # Bottom T-plate flush at y1 = 22.32 mm on its +Y face so the whole spine lies 100% flat on the plate!
-    # Wait: how does it key into the Purple Knurled Sleeve (which starts at r = 25.20 mm) while still lying flat on +Y?
-    # Easy! Put TWO side locking ears at x = +/- 10.5 mm (where r = hypot(10.5, 22.32) = 24.67 -> wait, at x = +/- 13.5 mm,
-    # hypot(13.5, 22.32) = 26.08 mm > 25.20 mm!!)!
-    # GENIUS CHECK: A flat T-crossbar from x = -14.2 to +14.2 mm at y = [y0, y1] has its +Y face 100% COPLANAR WITH y1
-    # (so the ENTIRE spine + crossbar prints DEAD FLAT on the build plate with ZERO overhangs!), while at x = +/- 14.0 mm
-    # its corners sit at radius hypot(14.0, 22.32) = 26.35 mm — reaching 1.15 mm DEEP into matching keyway notches
-    # inside the Purple Knurled Sleeve's bayonet ring (r = 25.20 mm)!!
-    t_crossbar = m.box(-17.0, 17.0, y0, y1, z_bot, z_bot + 2.25)
-    # Center pull notch + two screwdriver/Allen-key lever slots under the crossbar wings for easy removal even with drawers in!
-    pull_notch = m.box(-3.5, 3.5, y0 - 0.5, y0 + 1.4, z_bot - 0.5, z_bot + 1.2)
-    pry_left = m.box(-12.5, -9.0, y0 - 0.5, y0 + 1.6, z_bot - 0.5, z_bot + 1.1)
-    pry_right = m.box(9.0, 12.5, y0 - 0.5, y0 + 1.6, z_bot - 0.5, z_bot + 1.1)
-
+    x = SPINE_HALF_X
+    bar = m.box(-x, x, y0, y1, z_bot + 2, z_top)
+    # The XZ workplane extrudes toward -Y. Start beyond the backing face.
+    for sign in (-1, 1):
+        wedge = (cq.Workplane("XZ").polyline([(sign*(x+1), z_top-2.8),
+                     (sign*(x+1), z_top+1), (sign*(x-2.8), z_top+1)])
+                 .close().extrude(SPINE_THICK + 2).translate((0, y1+1, 0)).val())
+        bar = bar.cut(wedge)
+        slot_x = x - ARM_WIDTH - 0.60
+        gap = m.box(slot_x - 0.60, slot_x + 0.60, y0-1, y1+1, -11.55, ARM_ROOT)
+        root = m.cyl_y(0.60, y0-1, y1+1, slot_x, ARM_ROOT)
+        free_end = m.box(slot_x-0.60, x+1, y0-1, y1+1, -11.55, LOCK_Z - 1.02)
+        nose = m.cyl_y(0.95, y0, y1, x + DETENT - 0.95, LOCK_Z)
+        relief = gap.fuse(root, free_end)
+        if sign < 0:
+            relief, nose = relief.mirror("YZ"), nose.mirror("YZ")
+        bar = bar.fuse(nose).cut(relief)
+    t_crossbar = m.box(-BAR_HALF, BAR_HALF, y0, y1, z_bot, z_bot + BAR_HEIGHT).intersect(
+        m.cyl(27.65, z_bot - 1, z_bot + BAR_HEIGHT + 1))
+    # Push the spine down 12 mm from the cap, then pass the same
+    # 2.5 mm hex key through the eye for a positive pull on the web.
+    pull_eye = m.cyl_y(1.80, y0 - 1, y1 + 1, 0, PULL_Z)
     r_hole = m.MAGNET_D / 2 + 0.04
-    cuts, nibs = [pull_notch, pry_left, pry_right], []
+    cuts, nibs = [pull_eye], []
     for i in range(m.LEVELS):
         zc = magnet_center_z(i)
-        cuts.append(m.cyl_y(r_hole, y0 - 0.5, y1 - 0.45, 0.0, zc))
+        cuts.append(m.cyl_y(r_hole, y0 - 0.5, y1 - BACKING, 0.0, zc))
         cuts.append(m.cyl_y(3.2, y1 - 1.0, y1 + 1.0, 0.0, zc))
         for ang in (55.0, 125.0, 235.0, 305.0):
             ra = radians(ang)
-            nibs.append(m.cyl_y(0.55, y0, y1 - 0.45, (r_hole + 0.41) * cos(ra), zc + (r_hole + 0.41) * sin(ra)))
+            nibs.append(m.cyl_y(0.55, y0 + 0.40, y1 - BACKING, (r_hole + 0.41) * cos(ra), zc + (r_hole + 0.41) * sin(ra)))
 
     return bar.fuse(t_crossbar).cut(*cuts).fuse(*nibs).clean()
 
@@ -402,27 +401,13 @@ def knurled_sleeve_mesh() -> trimesh.Trimesh:
     outer_tm = trimesh.Trimesh(all_v, np.vstack(faces), process=True)
     outer_tm.fix_normals()
 
-    # 2. Inner bayonet bore cutter (built cleanly in CadQuery, subtracted via manifold!):
-    # Boss lugs sit at z = -9.6 .. -5.0 (bottom of sloped lug atBOSS_R is -9.6, full BOSS_LUG_R at -8.15).
-    # So inside sleeve:
-    #   z = -9.85 .. z_top: wide bore R = SLEEVE_BORE_CLEAR (26.65 mm) so boss lugs sit & twist freely!
-    #   z = -11.30 .. -9.85: 45-deg bevel stepping inward from 26.65 down to SLEEVE_SHELF_R (25.20 mm)!
-    #   z = z_bot .. -11.30: shelf bore R = 25.20 mm (sits UNDER the boss lugs to hold sleeve UP!).
-    #   5 entry slots at (ang + FOOT_BAYO_TWIST) cut through the shelf so sleeve slides up at +24 deg, then twists -24 deg to lock!
-    #   Plus T-crossbar anti-rotation keyway at z = z_bot .. z_bot + 2.25 matching the Spine's flat T-crossbar!
-    # Boss lugs sit at z = -11.20 .. -6.20 (upper 45-deg shoulder from (25.00, -6.20) to (26.45, -7.65)).
-    # Inside sleeve (z_bot = -14.50 .. z_top = -1.75):
-    #   z = z_top (-1.75) down to -6.00: inward bayonet shelf R = SLEEVE_SHELF_R (25.20 mm) sitting ON TOP OF boss lugs!
-    #   z = -6.00 down to -7.45: 45-deg bevel widening outward from 25.20 to SLEEVE_BORE_CLEAR (26.65 mm), leaving 0.20 mm
-    #                            vertical clearance above the boss lug's upper 45-deg shoulder!
-    #   z = -7.45 down to z_bot (-14.50): wide bore R = 26.65 mm so boss lugs sit & twist freely!
-    #   Printed flipped (`FLIP`, z_top on build plate): the R=25.20 shelf sits RIGHT ON THE BUILD PLATE (Z=0..4.25 mm)
-    #   and widens outward at 45 deg going up — ZERO overhangs!
+    # Looking at the bottom, turn clockwise from the entry slots to lock.
+    # The shelf widens outward in print orientation.
     bore_prof = [
         (0.0, z_top + 1.0),
         (SLEEVE_SHELF_R, z_top + 1.0),
-        (SLEEVE_SHELF_R, -6.00),
-        (SLEEVE_BORE_CLEAR, -7.45),
+        (SLEEVE_SHELF_R, -6.24),
+        (SLEEVE_BORE_CLEAR, -7.69),
         (SLEEVE_BORE_CLEAR, z_bot - 1.0),
         (0.0, z_bot - 1.0),
     ]
@@ -432,12 +417,8 @@ def knurled_sleeve_mesh() -> trimesh.Trimesh:
     for ang in FOOT_BAYO_ANGLES:
         ea = ang + FOOT_BAYO_TWIST
         entry_slots.append(m.sector(SLEEVE_SHELF_R - 0.5, SLEEVE_BORE_CLEAR + 0.05,
-                                    ea - slot_span / 2, ea + slot_span / 2, -7.60, z_top + 1.0))
-    # Spine T-crossbar anti-rotation keyway (matches x in [-14.25, +14.25], y in [18.7, 22.6], z in [z_bot - 1, z_bot + 2.20])
-    key_cut = m.box(-17.25, 17.25, TUNNEL_Y0 - 0.25, TUNNEL_Y0 + SPINE_THICK + 0.45, z_bot - 1.0, z_bot + 2.65)
-    inner_cutter_cq = bore_cq.fuse(*entry_slots, key_cut)
-
-    # Also update frame_v4_solid's foot_recess to accept the x = [-14.25, +14.25] T-crossbar cleanly!
+                                    ea - slot_span / 2, ea + slot_span / 2, -7.95, z_top + 1.0))
+    inner_cutter_cq = bore_cq.fuse(*entry_slots, keyway(sleeve=True))
     sleeve_tm = trimesh.boolean.difference([outer_tm, clean_mesh("sleeve_bore", inner_cutter_cq)], engine="manifold")
     if not sleeve_tm.is_volume or sleeve_tm.body_count != 1:
         raise RuntimeError("knurled_sleeve_mesh is not one closed solid!")
@@ -856,7 +837,7 @@ def write_multi_3mf(template_path: Path, output_path: Path, objects: list[PlateO
 
 
 def frame_paint_v4(mesh: trimesh.Trimesh, shift: np.ndarray):
-    """Support painting on the V4 tilted frame:
+    """Support painting on the V5 tilted frame:
       wanted  = flat bottom face of the foot boss (z = -14.50 mm)
       blocked = spine tunnel & bottom T-slot, foot bayonet channels, catch column grooves/channels, and top magnet slot.
     """
@@ -865,7 +846,7 @@ def frame_paint_v4(mesh: trimesh.Trimesh, shift: np.ndarray):
     wanted = np.flatnonzero((normals[:, 2] < -0.99) & (np.abs(centres[:, 2] - SLEEVE_BOT) < 0.03))
 
     blocked = np.zeros(len(centres), bool)
-    # 1. Spine tunnel, bottom T-crossbar recess, and top Ø2.6 mm spine push-out hole (+Y side)
+    # 1. Spine tunnel, bottom T-crossbar recess, and top Ø3.4 mm spine push-out hole (+Y side)
     blocked |= (np.abs(centres[:, 0]) < 18.0) & (centres[:, 1] > m.FACE_Y - 0.2) & (centres[:, 2] <= m.CAP_TOP + 0.5)
     # 2. Foot boss radial bayonet lugs & undercuts (-14.0 .. -1.6) so no stray support lands on bayonet faces!
     r_xy = np.hypot(centres[:, 0], centres[:, 1])
@@ -877,6 +858,10 @@ def frame_paint_v4(mesh: trimesh.Trimesh, shift: np.ndarray):
     # 4. Top cap magnet slot & pin hole
     blocked |= ((np.abs(centres[:, 0]) < 7.0) & (centres[:, 2] > m.BODY_TOP - 0.2)
                 & (centres[:, 2] < m.CAP_TOP - 0.2) & (np.abs(centres[:, 1]) > 3.0))
+    # Brace the outside near the cap, clear of the magnet slot.
+    x, y, z = centres.T
+    brace = (np.abs(x)>7) & (np.abs(x)<13) & (y<-21) & (z>145) & (z<152.6)
+    wanted = np.union1d(wanted, np.flatnonzero(brace & (mesh.face_normals[:,2] < -0.4)))
     blocked[wanted] = False
     return wanted, np.flatnonzero(blocked)
 
@@ -890,16 +875,13 @@ def seam_paint_lid(mesh: trimesh.Trimesh):
 def build_all(slice_dir: Path | None = None):
     (OUT / "CAD").mkdir(parents=True, exist_ok=True)
 
-    print("1/5 Building V4 frame, magnet spine & keyed knurled sleeve...", flush=True)
-    # Make sure frame's bottom foot_recess accepts the x = [-14.25, +14.25] Spine T-crossbar!
-    f_cq_raw = frame_v4_solid()
-    t_slot_extra = m.box(-17.25, 17.25, TUNNEL_Y0 - 0.25, TUNNEL_Y0 + SPINE_THICK + 0.50, SLEEVE_BOT - 1.0, SLEEVE_BOT + 2.65)
-    f_cq = f_cq_raw.cut(t_slot_extra).clean()
+    print("1/5 Building V5 frame, magnet spine & keyed knurled sleeve...", flush=True)
+    f_cq = frame_solid()
     spine_cq = magnet_spine_solid()
     sleeve_tm = knurled_sleeve_mesh()
 
     # Export B-Rep STEPs for CAD archive!
-    cq.exporters.export(f_cq, str(OUT / "CAD" / "frame-v4-upright.step"))
+    cq.exporters.export(f_cq, str(OUT / "CAD" / "frame-upright.step"))
     cq.exporters.export(spine_cq, str(OUT / "CAD" / "magnet-spine.step"))
 
     # Add Helix side-click pads to frame, tilt 45 deg, seat 1 layer into bed, and compute support painting!
@@ -911,7 +893,7 @@ def build_all(slice_dir: Path | None = None):
     f_tilted.vertices -= shift
     f_tilted = f_tilted.slice_plane([0, 0, 0], [0, 0, 1], cap=True)
     if not f_tilted.is_volume or f_tilted.body_count != 1:
-        raise RuntimeError("Tilted V4 frame is not one closed volume!")
+        raise RuntimeError("Tilted V5 frame is not one closed volume!")
     wanted, blocked = frame_paint_v4(f_tilted, shift)
 
     spine_tm = clean_mesh("magnet_spine", spine_cq)
@@ -925,7 +907,7 @@ def build_all(slice_dir: Path | None = None):
     lid_green_tm, lid_crown_tm, lid_word_tm, lid_cq = lid_botanical_parts()
     med_cq = bayonet_medallion_solid()
     med_tm = clean_mesh("bayonet_medallion", med_cq)
-    cq.exporters.export(lid_cq, str(OUT / "CAD" / "lid-v4.step"))
+    cq.exporters.export(lid_cq, str(OUT / "CAD" / "lid.step"))
     cq.exporters.export(med_cq, str(OUT / "CAD" / "bayonet-medallion.step"))
 
     seam_green = seam_paint_lid(lid_green_tm)
@@ -948,8 +930,10 @@ def build_all(slice_dir: Path | None = None):
     # 2. Knurled sleeve locked on upright frame: 0.0 mm3 clash with frame AND 0.0 mm3 clash with spine;
     #    twisted 5 deg WITH spine installed -> MUST CLASH (> 2.0 mm3, locked by spine T-crossbar!);
     #    pulled -0.5 mm down while locked -> MUST CLASH (> 5.0 mm3, held by 5 bayonet shelves!).
-    # 3. Side click on V4 lid vs V4 frame (seated 0.0 mm3, press 0.74 mm coming on).
-    ov = lambda x, y: float(trimesh.boolean.intersection([x, y], engine="manifold").volume)
+    # 3. Check loaded magnet clearance and retention below.
+    def ov(x, y):
+        overlap = trimesh.boolean.intersection([x, y], engine="manifold")
+        return 0.0 if overlap.is_empty else float(overlap.volume)
     f_bare_tm = clean_mesh("f_bare", f_cq)
     c_spine_frame = ov(spine_tm, f_bare_tm)
     c_sleeve_frame = ov(sleeve_tm, f_bare_tm)
@@ -967,6 +951,52 @@ def build_all(slice_dir: Path | None = None):
     assert c_sleeve_locked_rot > 1.5, f"Spine T-key did not lock sleeve rotation ({c_sleeve_locked_rot})!"
     assert c_sleeve_locked_ax > 5.0, f"Bayonet lugs did not lock sleeve axially ({c_sleeve_locked_ax})!"
 
+    # Check the actual seven loaded seats, including the measured disc thickness.
+    seat_y = TUNNEL_Y0 + SLIDE_GAP + SPINE_THICK - BACKING
+    discs = trimesh.util.concatenate([
+        clean_mesh("disc", m.cyl_y(m.MAGNET_D / 2, seat_y - 3.18, seat_y, 0, magnet_center_z(i)))
+        for i in range(m.LEVELS)])
+    magnet_clash = ov(discs, f_bare_tm)
+    assert magnet_clash < 0.01
+    assert discs.bounds[0,1] - spine_tm.bounds[0,1] >= 0.19
+    assert ov(discs.copy().apply_translation([0,-0.65,0]), f_bare_tm) > 10
+    # Only the spring noses may contact the channel during the final push.
+    withdrawing = spine_tm.copy().apply_translation([0,0,-1.60])
+    clash = trimesh.boolean.intersection([withdrawing, f_bare_tm], engine="manifold")
+    assert clash.volume > 0.1 and np.min(abs(clash.vertices[:,0])) > TUNNEL_HALF_X - 0.02
+    assert np.max(abs(clash.vertices[:,2] - LOCK_Z + 1.60)) < 1.0
+    arm_length = ARM_ROOT - LOCK_Z
+    deflection = spine_tm.section(plane_origin=[0,0,LOCK_Z],plane_normal=[0,0,1]).bounds[1,0] - TUNNEL_HALF_X
+    # Each flat-printed arm takes the radial reaction at the nose and
+    # bends in the plate plane. A simple beam estimate excludes root concentration.
+    root_cut = spine_tm.section(plane_origin=[0,0,ARM_ROOT], plane_normal=[0,0,1])
+    rail = root_cut.vertices[root_cut.vertices[:,0] > 4.0,0]
+    root_width = np.ptp(rail)
+    assert abs(root_width - ARM_WIDTH) < 0.02
+    strain = 1.5 * deflection * root_width / arm_length**2
+    # Check that both sides of each release cam taper back inside the bore.
+    for z in (LOCK_Z - 0.84, LOCK_Z + 0.84):
+        profile = spine_tm.section(plane_origin=[0,0,z], plane_normal=[0,0,1])
+        assert np.max(abs(profile.vertices[:,0])) < TUNNEL_HALF_X
+    # Entry orientation and final twist must both clear the five sleeve lugs.
+    for turn in (-FOOT_BAYO_TWIST, -FOOT_BAYO_TWIST/2):
+        part = sleeve_tm.copy().apply_transform(trimesh.transformations.rotation_matrix(radians(turn), [0,0,1]))
+        assert ov(part, f_bare_tm) < 0.01
+        if turn == -FOOT_BAYO_TWIST:
+            assert ov(part.apply_translation([0,0,-5.5]), f_bare_tm) < 0.01
+    assert 0.15 < deflection < 0.25 and 0 < strain < 0.006
+    print(f"Loaded spine clash {magnet_clash:.5f} mm3, arm deflection {deflection:.3f} mm, estimated strain {strain:.2%}")
+    # A 3 mm round gauge bounds a 2.5 mm hex key across corners.
+    ymid = (TUNNEL_Y0 + TUNNEL_Y1) / 2
+    push = clean_mesh("push", m.cyl(1.5, TUNNEL_TOP_Z-12, m.CAP_TOP+5, 0, ymid))
+    pull = clean_mesh("pull", m.cyl_y(1.5, 0, 40, 0, PULL_Z-12))
+    assert ov(push, f_bare_tm) < 0.01
+    assert ov(pull, spine_tm.copy().apply_translation([0,0,-12])) < 0.01
+    assert ov(pull, f_bare_tm) + ov(pull, sleeve_tm) < 0.01
+    for angle in (-0.65, 0.65):
+        turn = trimesh.transformations.rotation_matrix(radians(angle), [0,0,1])
+        assert ov(sleeve_tm.copy().apply_transform(turn), spine_tm) > 0.01
+    assert ov(sleeve_tm.copy().apply_translation([0,0,-0.22]), f_bare_tm) > 0.1
     # Export STLs
     f_tilted.export(OUT / "CAD" / "frame-as-printed.stl")
     spine_tm.export(OUT / "CAD" / "magnet-spine.stl")
@@ -978,6 +1008,11 @@ def build_all(slice_dir: Path | None = None):
     for day, dtm in drawers_tm.items():
         dtm.export(OUT / "CAD" / f"drawer-{day}.stl")
 
+    if not c.TEMPLATE.is_file():
+        if slice_dir is not None:
+            raise FileNotFoundError("Set ECLIPSE_TEMPLATE to an X1C project to slice")
+        print("CAD complete. Set ECLIPSE_TEMPLATE for local Bambu packaging.")
+        return OUT / "CAD"
     print("5/5 Packaging 3-plate Botanical Luxe 3MF...", flush=True)
     plate_names = {
         1: "Plate 1 - Frame and Spine (Green)",
@@ -987,8 +1022,8 @@ def build_all(slice_dir: Path | None = None):
     objs = [
         # Plate 1 (Green)
         PlateObject(
-            "Frame, V4 seamless, 45 deg on raft & tree supports", 1, GREEN_SLOT, np.eye(3),
-            [SubPart("Frame V4", f_tilted, GREEN_SLOT, wanted, blocked, None)],
+            "Frame, V5 seamless, 45 deg on raft & tree supports", 1, GREEN_SLOT, np.eye(3),
+            [SubPart("Frame V5", f_tilted, GREEN_SLOT, wanted, blocked, None)],
             FRAME_SETTINGS,
         ),
         PlateObject(
@@ -1022,21 +1057,21 @@ def build_all(slice_dir: Path | None = None):
         ),
     ]
 
-    tmp_tpl = OUT / "tpl.tmp.3mf"
+    tmp_tpl = OUT / "tpl.tmp.3mf"  # local template, never distributed
     shutil.copyfile(c.TEMPLATE, tmp_tpl)
     try:
         c.use_filament_preset(tmp_tpl, PURPLE_SLOT, PURPLE_PRESET[0], *PURPLE_PRESET[1:])
         c.use_filament_preset(tmp_tpl, GREEN_SLOT, GREEN_PRESET[0], *GREEN_PRESET[1:])
         write_multi_3mf(
             tmp_tpl, PROJECT, objs,
-            "ECLIPSE 14 | V4 Botanical Luxe",
+            "ECLIPSE 14 | V5 Botanical Luxe",
             "Matte Grass Green seamless frame, magnet spine & lid with Silk+ Purple diamond-knurled grip, crown, inlaid text, medallion & drawers.",
             plate_names,
         )
     finally:
         tmp_tpl.unlink(missing_ok=True)
 
-    # Apply global process settings: keep exact support distances, use gyroid infill & prime tower enabled for Plate 3
+    # Keep the tested frame raft and use the prime tower on the inlaid lid.
     c.set_process(PROJECT, {
         **c.PROCESS,
         **a.BASELINE_SUPPORT,
@@ -1048,8 +1083,13 @@ def build_all(slice_dir: Path | None = None):
         "prime_tower_width": "30",
     })
 
+    # V4 owners can keep their seven drawers, lid and medallion.
+    upgrade = OUT / "Eclipse14-Upgrade-X1C.3mf"
+    write_multi_3mf(PROJECT, upgrade, [objs[0], objs[1], objs[9]],
+                    "Eclipse 14 V5 upgrade", "Use with the V4 drawers, medallion and lid.",
+                    {1: plate_names[1], 2: "Plate 2 - Replacement base grip (Purple)"})
     facts = dict(
-        edition="V4 Botanical Luxe",
+        edition="V5 Botanical Luxe",
         printed_parts=len(objs),
         frame_tilted_extents_mm=[round(float(v), 1) for v in f_tilted.extents],
         frame_shift_mm=[round(float(v), 4) for v in shift],
@@ -1060,6 +1100,9 @@ def build_all(slice_dir: Path | None = None):
         drawer_mm=[round(float(v), 1) for v in drawers_tm["WED"].extents],
         medallion_mm=[round(float(v), 1) for v in med_tm.extents],
         kinematic_checks=dict(
+            loaded_magnets_vs_frame_mm3=round(magnet_clash, 5),
+            catch_travel_mm=round(float(deflection), 3),
+            estimated_root_strain=round(float(strain), 5),
             spine_vs_frame_mm3=round(c_spine_frame, 4),
             sleeve_vs_frame_mm3=round(c_sleeve_frame, 4),
             sleeve_vs_spine_mm3=round(c_sleeve_spine, 4),

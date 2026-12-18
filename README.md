@@ -1,0 +1,51 @@
+# Eclipse 14
+
+Botanical Luxe V5 is a seven-drawer day and night organizer. Push the moon end to open the day well, or the sun end to open the night well. A keyed twist cover follows the eclipse windows down the stack.
+
+**Prototype for empty fit tests.** The design uses 16 removable 9.6 × 3.18 mm N52 discs. Keep every magnet away from children. Swallowed magnets can cause severe injuries. See the [CPSC magnet warning](https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Magnets). This print has no child-resistant or medication-contact certification. Test with inert objects only. Stop if a magnet can escape, a latch cracks or the grip backs off.
+
+## Upgrade from V4
+
+Replace the frame, spine and knurled grip together. Keep the seven drawers, cover and crescent medallion. The upgrade project contains just the three replacement parts.
+
+- Both shelf ends follow the same 25.4 mm radius. The frame prints at 45° about the drawer travel axis, so both ends build up from the lower column. The cap stays round.
+- The 4 mm spine seats each disc 3.40 mm deep. A 0.60 mm backing surrounds each push hole. Two small catches hold the T-shaped foot in place and a cross-hole gives a positive pull.
+- Five lugs carry the grip. The T-shaped foot prevents it twisting off. Nominal axial play drops from 0.45 to 0.21 mm, including the collar gap. The key has 0.15 mm side clearance in the grip. Use no glue.
+
+## Print and fit
+
+The X1 Carbon layout uses a 0.4 mm nozzle, 0.20 mm layers and a 65 °C G10 setup. Slot 1 is purple Silk+ PLA and slot 2 is green Matte PLA. Verify the actual plate and filament mappings. Preserve the project orientations, seam and support painting.
+
+1. Print the green frame and flat spine. Peel the raft and tree supports off the frame. Check the bays, tunnel, entry slots and cap holes for debris.
+2. Print the purple grip. The full build adds the drawers and medallion on this plate and a third plate for the two-color cover.
+3. Dry-fit without magnets. Looking at the bottom, align the five entry slots, seat the grip and rotate it clockwise 24° until the keyway lines up with the spine tunnel. Insert the spine tapered end first with the sockets facing the drawers. Check that the T seats and blocks rotation. Practice removal before loading magnets.
+4. Fit the frame cap disc through the side slot before inserting the top drawer. Match the attracting face to the disc under the medallion. Turn the medallion clockwise 36° viewed from above to lock it into the cover.
+5. Check one drawer and spine pair for attraction. Seat seven discs in the spine in the same orientation. Confirm all sit below the rim, then slide the spine in. Fit the seven matching drawer discs. With the snap bump toward the catch column, insert drawers moon first, SUN at the top through SAT at the bottom. Check travel and centering both ways. Align the cover marks and check the closing click without forcing the key.
+
+## Recover the magnets
+
+Work over a tray. Remove the cover and empty the drawers. Move the drawers to their stops and hold them there to offset their magnets from the spine. Support the grip.
+
+With the foot clear, push the long end of a straight 2.5 mm hex key through the 3.4 mm hole in the top of the frame. Move the spine down about 12 mm until the 3.6 mm eye above its T is clear. Pass the same key sideways through the eye and pull straight out. Push each disc through its rear opening. Turn the grip back to its entry slots to remove it.
+
+The drawer discs push up from underneath. A thin pin through the side opposite the cap slot pushes the cap disc out. Unlock the medallion counterclockwise and use a side recess to lift its disc.
+
+## Build from source
+
+Tested with Python 3.12 on Windows. In a virtual environment run
+
+```sh
+python -m pip install cadquery==2.8.0 trimesh==4.12.2 manifold3d==3.5.2 shapely==2.1.2 numpy==2.5.2 pillow==12.3.0 scipy networkx rtree
+python eclipse.py
+```
+
+The generator checks the loaded spine, service tool clearance and grip engagement, then writes to build/CAD. STEP files describe the underlying solids. The mesh stage adds details including click features, knurling and color separation. Use the packaged projects for printing.
+
+For optional Bambu projects, set ECLIPSE_TEMPLATE to an absolute path to a local Bambu Studio X1C 0.20 mm Standard project with two filament slots and a smooth high-temperature plate. The executable and system preset paths in print_setup.py assume the default Windows installation. Use a fresh scratch directory for each slice.
+
+```sh
+python eclipse.py --slice C:/scratch/eclipse-v5
+python check_slice.py C:/scratch/eclipse-v5
+```
+
+The checker reads the full three-plate G-code. A passing slice cannot establish physical friction, retention force, wear or surface finish. Keep builds, local profiles and machine files out of Git.

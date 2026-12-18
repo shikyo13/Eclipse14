@@ -28,7 +28,7 @@ PROCESS = {
     "brim_type": "brim_ears",
     "raft_layers": "0",
 }
-TILT = trimesh.transformations.rotation_matrix(np.radians(45), [0, 1, 0])[:3, :3].T
+TILT = trimesh.transformations.rotation_matrix(np.radians(45), [1, 0, 0])[:3, :3].T
 def set_process(project, changes):
     """Rewrite the plate's process settings inside the packaged 3MF."""
     import shutil

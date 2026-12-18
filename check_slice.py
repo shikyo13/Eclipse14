@@ -1,4 +1,4 @@
-"""Comprehensive G-code verifier for Eclipse 14 V4 'Botanical Luxe' across all 3 sliced plates.
+"""Comprehensive G-code verifier for Eclipse 14 V5 'Botanical Luxe' across all 3 sliced plates.
 
   python check_slice.py <slice_folder> [project.3mf]
 """
@@ -108,7 +108,7 @@ facts = json.loads((v4.OUT / "facts.json").read_text())
 shift = np.array(facts["frame_shift_mm"])
 body_zs = [zz for zz in f_heights if any(not k.startswith("Support") for k in f_segs[zz][1])]
 lift = body_zs[0] - 0.2
-print(f"FRAME V4: first frame layer at {body_zs[0]} mm (raft lift {lift:.2f} mm), top {f_heights[-1]} mm")
+print(f"FRAME V5: first frame layer at {body_zs[0]} mm (raft lift {lift:.2f} mm), top {f_heights[-1]} mm")
 
 
 def frame_pt(p):
@@ -124,7 +124,7 @@ def is_plastic(pf, reach=0.28, dz=0.25):
     return bool({k for k in got if not k.startswith("Support")}), bool({k for k in got if k.startswith("Support")})
 
 
-# Check all 7 bays: snap lips, channels, grooves, bay middles, full Night shelves (-X), beveled Day noses (+X), and Spine tunnel!
+# Check all 7 bays: snap lips, channels, grooves, bay middles, matching Day and Night shelves, and Spine tunnel!
 foot_x, top_x, land_x, lead_x = m.lip_x()
 face_y = -m.FACE_Y
 spots_checked = 0
@@ -145,12 +145,11 @@ for bay in range(m.LEVELS):
     expect(f"bay {bay}: internal spine tunnel empty", not pl_t and not sp_t)
     # Unbroken outer +Y helical perimeter wall outside tunnel (minimum screw trough is r = 25.60 mm)!
     expect(f"bay {bay}: seamless +Y outer wall plastic", is_plastic([0.0, 25.4, v4.magnet_center_z(bay)], 0.8, 0.4)[0])
-    if 1 <= bay <= m.LEVELS - 1:
-        # Restored full Night (-X) shelf & beveled Day (+X) nose!
-        expect(f"shelf {bay}: full Night (-X) shelf printed at x=-22.5", is_plastic([-22.5, 0.0, bay * m.PITCH + m.SHELF / 2], 0.5, 0.3)[0])
-        expect(f"shelf {bay}: beveled Day (+X) nose printed at x=+18.5", is_plastic([18.5, 0.0, bay * m.PITCH + m.SHELF - 0.35], 0.5, 0.3)[0])
-    spots_checked += 9
-print(f"   all {m.LEVELS} bays, spine tunnel, seamless +Y wall, Night full shelves & Day noses checked ({spots_checked} probes)")
+    for side in (-1, 1):
+        # Probe both real outer arcs, including the top bay's ceiling.
+        expect(f"bay {bay}: roof arc {side:+d}", is_plastic([side * 25.05, 0.0, ceiling + m.SHELF/2], 0.45, 0.25)[0])
+    spots_checked += 10
+print(f"   all {m.LEVELS} bays, spine tunnel, seamless +Y wall, matching Day and Night roofs checked ({spots_checked} probes)")
 
 # Walk every support segment on Plate 1: verify 0 intrusion & verify foot + top cap contact!
 in_way, touch = defaultdict(float), defaultdict(float)
@@ -169,7 +168,7 @@ for zz in f_heights:
                            np.full(len(idx), zz - 0.1)])
     fx, fy, fz = to_frame(pts).T
     piece = (length / steps)[idx]
-    span = (np.abs(fx) < 18.0) & (np.hypot(fx, fy) < 25.0)
+    span = np.hypot(fx, fy) < 25.0
     # Check spine tunnel intrusion inside the column (above the bottom foot T-recess mouth z = -12.0 mm, which sits open on the supported bottom face)!
     hit_tun = (np.abs(fx) < v4.TUNNEL_HALF_X - 0.1) & (fy > v4.TUNNEL_Y0 + 0.1) & (fy < v4.TUNNEL_Y1 - 0.1) & (fz > v4.SLEEVE_BOT + 2.5) & (fz < v4.TUNNEL_TOP_Z)
     if hit_tun.any():
@@ -190,21 +189,37 @@ print(f"   support interface contact: foot={touch['foot bottom face']:.0f} mm, r
 expect("support props foot bottom face", touch["foot bottom face"] > 8000)
 expect("support props top round cap", touch["round top cap"] > 80)
 
-# Top Ø2.6 mm Spine push-out pin hole open & free of support!
+# Top Ø3.4 mm Spine push-out pin hole open & free of support!
 pl_ph, sp_ph = is_plastic([0.0, (v4.TUNNEL_Y0 + v4.TUNNEL_Y1) / 2, m.BODY_TOP + m.TOP_CAP / 2], 0.55, 0.3)
-expect("top Ø2.6 mm spine push-out hole open", not pl_ph and not sp_ph)
+expect("top Ø3.4 mm spine push-out hole open", not pl_ph and not sp_ph)
 
-# Click pads on V4 frame
+# Click pads on V5 frame
 for p in hcl.pad_points("side"):
     rr = np.hypot(p[0], p[1])
     high = p.copy()
     high[:2] *= (rr - 0.2) / rr
     expect("frame side-click pad printed", is_plastic(high, 0.32, 0.18)[0])
 
-# Magnet Spine on Plate 1: zero supports, printed from 0.2 to ~3.4 mm, 7 sockets open, bridges solid!
+# Magnet Spine on Plate 1: zero supports, printed from 0.2 to 4 mm, 7 sockets open, bridges solid!
 spine_sup = sum(1 for zz in s_heights for k in s_segs[zz][1] if k.startswith("Support"))
 expect("magnet spine has zero supports", spine_sup == 0, f"{spine_sup}")
-expect("magnet spine printed flat (~3.4 mm tall)", 3.1 <= s_heights[-1] <= 3.6 and s_heights[0] <= 0.25, f"{s_heights[0]}..{s_heights[-1]}")
+expect("magnet spine printed flat at designed thickness", abs(s_heights[-1] - v4.SPINE_THICK) < 0.12 and s_heights[0] <= 0.25, f"{s_heights[0]}..{s_heights[-1]}")
+spine_mid = (v4.SLEEVE_BOT + 0.15 + v4.TUNNEL_TOP_Z - 0.45) / 2
+eye_y = spine_at[1] + v4.PULL_Z - spine_mid
+expect("pull eye open", not any(g.near(s_heights, s_segs, [spine_at[0], eye_y, z], 1.30, 0.04) for z in s_heights))
+for i in range(m.LEVELS):
+    y = spine_at[1] + v4.magnet_center_z(i) - spine_mid
+    def hit(dx, z):
+        return bool(g.near(s_heights, s_segs, [spine_at[0] + dx, y, z], 0.25, 0.04))
+    expect(f"socket {i} has a clear push hole", not any(hit(0, z) for z in s_heights))
+    expect(f"socket {i} has three backing layers", all(hit(3.95, z) for z in (0.2, 0.4, 0.6)))
+    expect(f"socket {i} has full magnet depth", not any(hit(3.95, z) for z in s_heights if z > 0.65))
+    expect(f"socket {i} has two rails", all(hit(dx, 2.0) for dx in (-5.10, 5.10)))
+for side in (-1, 1):
+    y = spine_at[1] + v4.LOCK_Z - spine_mid
+    for z in (0.4, 2.0, 3.8):
+        expect("spring relief open", not g.near(s_heights,s_segs,[spine_at[0]+side*4.05,y,z],0.28,0.04))
+        expect("retention tip present", bool(g.near(s_heights,s_segs,[spine_at[0]+side*6.4,y,z],0.25,0.04)))
 print(f"SPINE: printed {s_heights[0]} to {s_heights[-1]} mm, support lines={spine_sup}")
 
 # ===========================================================================
@@ -270,7 +285,7 @@ for zz, kind, x, y in starts3:
 wide_g, _ = m.SEAM_GROOVE
 in_groove = lambda p: p[0] < 0 and abs(p[1]) < wide_g / 2 + 0.35
 good_seam = [zz for zz, pts in by_layer.items() if any(in_groove(p) for p in pts)]
-print(f"LID V4: top={h3[-1]} mm, supports={sup3}, WED floating center verified, seam in back groove on {len(good_seam)}/{len(by_layer)} layers")
+print(f"LID V5: top={h3[-1]} mm, supports={sup3}, WED floating center verified, seam in back groove on {len(good_seam)}/{len(by_layer)} layers")
 expect("seam in back groove on >95% of layers", len(good_seam) > 0.95 * len(by_layer), f"{len(good_seam)}/{len(by_layer)}")
 
 # Verify all 9 inlaid Purple letters ('ECLIPSE 14') — including BOTH strokes of '4' — print on the outer surface in Purple!
@@ -323,7 +338,7 @@ has_4_diag = np.any(s4_mid[:, 1] < y4_split)
 has_4_stem = np.any(s4_mid[:, 1] > y4_split)
 expect("letter '4' prints BOTH diagonal stroke and vertical stem in outer-wall Purple", bool(has_4_diag and has_4_stem),
        f"diag={has_4_diag}, stem={has_4_stem}")
-print(f"WORDMARK V4: verified all 9 outer-wall Purple letters + both '4' strokes ({len(p3_pts)} outer-wall Purple segments)")
+print(f"WORDMARK V5: verified all 9 outer-wall Purple letters + both '4' strokes ({len(p3_pts)} outer-wall Purple segments)")
 
-print("ALL V4 SLICE CHECKS PASSED!" if not problems else f"PROBLEMS FOUND ({len(problems)}): {problems}")
+print("ALL V5 SLICE CHECKS PASSED!" if not problems else f"PROBLEMS FOUND ({len(problems)}): {problems}")
 sys.exit(1 if problems else 0)
