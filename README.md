@@ -23,7 +23,9 @@ Day doubles as a fit test for Week. Both cases accept a removable ridged boot th
 
 ### Quality settings
 
-Both Premium and Travel use a 0.4 mm X1 Carbon nozzle, 0.20 mm first layer, 0.12 mm rigid layers, four wall loops, 22% gyroid infill, 35 mm/s external walls and 28 mm/s top surfaces. The frame prints tilted on a raft. Keep support paint and orientations intact. These are prototype settings. Check spring return, wear and layer bonding with the actual spool.
+After generating the original Premium project, run `python premium.py --retune balanced --slice C:/scratch/premium-balanced` for the faster three-plate project. This preserves the existing geometry, paint and filament profiles. The project uses 0.16 mm layers and 15% zig-zag infill. The frame, drawers and cover have outer wall speed limits of 90, 65 and 70 mm/s respectively. The drawers keep four wall loops around the wells and springs wherever space permits. The frame and cover use three. Use `--retune solid` with a separate empty slice directory to compare 100% infill with the same settings.
+
+The original Premium and Travel V1 projects use a 0.4 mm X1 Carbon nozzle, 0.20 mm first layer, 0.12 mm rigid layers, four wall loops, 22% gyroid infill, 35 mm/s external walls and 28 mm/s top surfaces. The frame prints tilted on a raft. Keep support paint and orientations intact. These are prototype settings. Check spring return, wear and layer bonding with the actual spool.
 
 ### Print a first Travel set
 

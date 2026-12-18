@@ -78,10 +78,49 @@ def pack(objects, scratch):
     finally:
         tmp.unlink(missing_ok=True)
     if scratch:
-        result = p.slice_check(PROJECT,scratch)
-        assert len(result["sliced_plates"]) == 3
-        for plate in result["sliced_plates"]:
-            print("Premium",round(plate["total_predication"]),plate["filaments"],plate.get("warning_message"))
+        report_slice(PROJECT, scratch)
+
+
+def report_slice(project, scratch):
+    result = p.slice_check(project, scratch)
+    if len(result.get("sliced_plates", [])) != 3:
+        raise RuntimeError(result.get("error_string") or "Expected three Premium plates")
+    for plate in result["sliced_plates"]:
+        print(project.stem, round(plate["total_predication"]), plate["filaments"], plate.get("warning_message"))
+
+
+def tune(source, target, solid=False):
+    """Keep the packaged meshes, paint, poses and material limits unchanged."""
+    from xml.etree import ElementTree as ET
+    common = dict(layer_height="0.16", wall_loops="3", top_shell_layers="7",
+                  bottom_shell_layers="6", sparse_infill_pattern="zig-zag",
+                  sparse_infill_density="100%" if solid else "15%")
+    for key, speed in dict(outer_wall_speed=70, inner_wall_speed=145,
+            top_surface_speed=48, initial_layer_speed=30, initial_layer_infill_speed=50,
+            internal_solid_infill_speed=145, sparse_infill_speed=165, gap_infill_speed=65,
+            default_acceleration=5000, outer_wall_acceleration=1800,
+            inner_wall_acceleration=4200, top_surface_acceleration=1500).items():
+        common[key] = [str(speed)]*2
+    frame = dict(outer_wall_speed=90, inner_wall_speed=150, top_surface_speed=55,
+                 outer_wall_acceleration=2500)
+    drawer = dict(outer_wall_speed=65, inner_wall_speed=100, top_surface_speed=45,
+                  wall_loops=4, outer_wall_acceleration=2000)
+    with zipfile.ZipFile(source) as src, zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED) as dst:
+        for item in src.infolist():
+            data = src.read(item)
+            if item.filename == "Metadata/model_settings.config":
+                root = ET.fromstring(data)
+                names = []
+                for obj in root.findall("object"):
+                    name = obj.find("metadata[@key='name']").get("value")
+                    names.append(name)
+                    changes = frame if name=="Frame" else drawer if name in m.WEEKDAYS else {}
+                    for key,value in changes.items():
+                        obj.insert(2,ET.Element("metadata",key=key,value=str(value)))
+                assert names == ["Frame","Twist cover",*m.WEEKDAYS]
+                data = ET.tostring(root,encoding="utf-8",xml_declaration=True)
+            dst.writestr(item,data)
+    p.set_process(target,common)
 
 
 def build(scratch=None):
@@ -121,5 +160,16 @@ def build(scratch=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--slice",type=Path,help="Empty local slice directory")
+    parser.add_argument("--retune", choices=("balanced", "solid"),
+                        help="Reuse the existing Premium 3MF and change only print settings")
     args = parser.parse_args()
-    build(args.slice.resolve() if args.slice else None)
+    scratch = args.slice.resolve() if args.slice else None
+    if args.retune:
+        if not PROJECT.is_file():
+            parser.error("Generate the base project with ECLIPSE_TEMPLATE and python premium.py first")
+        variant = OUT / f"Eclipse14-V5-Premium-{args.retune.title()}-X1C.3mf"
+        tune(PROJECT, variant, solid=args.retune == "solid")
+        if scratch:
+            report_slice(variant, scratch)
+    else:
+        build(scratch)
