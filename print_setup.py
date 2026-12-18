@@ -29,6 +29,37 @@ PROCESS = {
     "raft_layers": "0",
 }
 TILT = trimesh.transformations.rotation_matrix(np.radians(45), [1, 0, 0])[:3, :3].T
+def finish(flex=False):
+    """X1C 0.4 mm. Keep the first layer robust and resolve edges above it."""
+    result = {
+        "layer_height": "0.16" if flex else "0.12",
+        "initial_layer_print_height": "0.2",
+        "wall_loops": "3" if flex else "4",
+        "top_shell_layers": "6" if flex else "9",
+        "bottom_shell_layers": "5" if flex else "8",
+        "sparse_infill_density": "15%" if flex else "22%",
+        "sparse_infill_pattern": "gyroid",
+        "resolution": "0.008",
+        "top_surface_pattern": "monotonicline",
+        "reduce_crossing_wall": "1",
+        "seam_slope_type": "none",
+        "wall_generator": "arachne",
+        "elefant_foot_compensation": "0.15",
+    }
+    # The two entries correspond to Standard and High Flow extruder variants.
+    for key, rigid, soft in (
+        ("outer_wall_speed", 35, 23), ("inner_wall_speed", 65, 32),
+        ("top_surface_speed", 28, 20), ("initial_layer_speed", 22, 15),
+        ("initial_layer_infill_speed", 35, 22), ("gap_infill_speed", 40, 22),
+        ("sparse_infill_speed", 95, 32), ("internal_solid_infill_speed", 75, 28),
+        ("bridge_speed", 25, 18), ("small_perimeter_speed", "70%", "80%"),
+        ("default_acceleration", 3000, 1300), ("outer_wall_acceleration", 1000, 650),
+        ("inner_wall_acceleration", 2200, 1000), ("top_surface_acceleration", 900, 600),
+    ):
+        result[key] = [str(soft if flex else rigid)]*2
+    return result
+
+
 def set_process(project, changes):
     """Rewrite the plate's process settings inside the packaged 3MF."""
     import shutil

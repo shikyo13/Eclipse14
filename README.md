@@ -1,22 +1,35 @@
 # Eclipse 14
 
-## V6 Travel
-
-Two push-through organizers share a drawer mechanism and a removable ridged boot. The one-day case doubles as a fit test for the week. Both are independent builds. The [V5 magnetic edition](#v5-botanical-luxe) remains available.
-
 | Design | Wells | Closed height | Rigid parts | Magnets |
 |---|---:|---:|---:|---:|
-| V6 Day | 2 | 34.4 mm | 3 | 0 |
-| V6 Week | 14 | 138.8 mm | 9 | 0 |
-| V5 | 14 | 175.0 mm | 12 | 16 |
+| V5 Premium | 14 | 175.0 mm | 9 | 0 |
+| [V5 Botanical Luxe](#v5-botanical-luxe) | 14 | 175.0 mm | 12 | 16 |
+| Travel V1 Day | 2 | 34.4 mm | 3 | 0 |
+| Travel V1 Week | 14 | 138.8 mm | 9 | 0 |
 
-Rigid cases are 59.6 mm across. The V6 boot adds 1.4 mm below the foot. Shorter drawers trade capacity for portability. CAD sections estimate 9.0 to 9.5 mL per well to the rim, compared with 11.8 mL for V5. Usable space depends on shape and headroom.
+The rigid cases are 59.6 mm across. The full-size models share the 21 mm drawer spacing. Print each mechanism as a set. Their drawer retention and guides differ.
+
+## Eclipse 14 V5 Premium
+
+The fluted grip is part of the frame, so it cannot rock on a joint. Each drawer has a spring behind a sealed-off wall. Its nose rides up a ramp near center and drops into a notch. The click should be localized, with less pull from a distance than the magnetic edition. The opposite guide limits travel. One raised bar marks day, two mark night. Rounded corners help empty the wells. The moon phases, flush lettering and twist cover remain. An engraved crescent replaces the removable top disc.
+
+Print plate 1 in black PLA, plate 2 in violet PLA and plate 3 with both colors for the crown and flush inlay. The accent is a conservative Generic PLA profile capped at 6 mm³/s. Both colors use 220 °C on a 60 °C smooth high-temperature plate. Check your material and surface before slicing. For a first test, print the frame and just one drawer before committing to the cover or the remaining drawers. Follow steps 1–3 below, then center the drawers and twist the cover on using the arrows. Premium needs no boot.
+
+Use the [Python environment below](#build-from-source) and set ECLIPSE_TEMPLATE for packaging. Run `python premium.py` to generate build/premium or `python premium.py --slice C:/scratch/eclipse-premium` to slice as well. The STEP solids precede the mesh-level click features. Use the 3MF for printing.
+
+## Eclipse 14 Travel V1
+
+Day doubles as a fit test for Week. Both cases accept a removable ridged boot that adds 1.4 mm below the foot. The shorter Travel drawers hold an estimated 9.0 to 9.5 mL per well to the rim. Usable capacity depends on shape and headroom.
+
+### Quality settings
+
+Both Premium and Travel use a 0.4 mm X1 Carbon nozzle, 0.20 mm first layer, 0.12 mm rigid layers, four wall loops, 22% gyroid infill, 35 mm/s external walls and 28 mm/s top surfaces. The frame prints tilted on a raft. Keep support paint and orientations intact. These are prototype settings. Check spring return, wear and layer bonding with the actual spool.
 
 ### Print a first Travel set
 
 Use the Day project first. Print the frame, drawer and cover together in PETG HF. The Week project splits the frame, drawers and cover across three plates. The example palette uses teal for the housing and orange for the weekly drawers. Each plate uses one color. Keep the support paint and orientation intact. The weekly frame needs the manual tree settings to keep branches out of the drawer openings.
 
-The optional boot uses TPU 95A HF on a separate plate from the external spool. Use a compatible surface and release layer for the selected material. Check the project presets, bed and actual spools before printing. The example uses the X1 Carbon, 0.4 mm nozzle, 0.20 mm layers and High Temp Plate profile. The boot is a mechanical restraint. There is no rated dust, water, heat or child protection.
+The optional boot uses Generic TPU at 0.16 mm and 2.8 mm³/s on a separate plate from the external spool. Use a compatible surface and release layer for the selected material. Check the project presets, bed and actual spools before printing. Confirm the actual TPU grade and temperature range. The boot is a mechanical restraint. There is no rated dust, water, heat or child protection.
 
 1. Remove the frame raft and supports. Clear the drawer channels. Check for strings through the spring slot. The outer spring must flex freely while the inner wall stays intact.
 2. Insert each drawer moon first from the side where the lower lug groove opens. Point the two projecting stops into the grooved column, with the spring facing the opposite column. On Week, put SUN at the top through SAT at the bottom.
@@ -27,7 +40,7 @@ The optional boot uses TPU 95A HF on a separate plate from the external spool. U
 
 ### Generate Travel
 
-Use the [Python environment below](#build-from-source). Run `python travel.py` to generate both variants under build/travel. Use `--days 1` or `--days 7` for one size. Supply an X1C project as ECLIPSE_TEMPLATE for Bambu Studio packaging. To slice locally run `python travel.py --slice C:/scratch/travel-test` with a new output folder. The generator checks seating, stop contact, spring relief, slide and twist positions, and nominal boot engagement. STEP solids precede the mesh-level cover click details. Use the 3MF for printing. The separate check_slice.py script targets V5.
+Use the [Python environment below](#build-from-source). Run `python travel.py` to generate both variants under build/travel. Use `--days 1` or `--days 7` for one size. Supply an X1C project as ECLIPSE_TEMPLATE for Bambu Studio packaging. To slice locally run `python travel.py --slice C:/scratch/travel-test` with a new output folder. The generator checks seating, stop contact, spring relief, slide and twist positions, and nominal boot engagement. STEP solids precede the mesh-level cover click details. Use the 3MF for printing. The separate check_slice.py script targets V5 Botanical Luxe.
 
 ## V5 Botanical Luxe
 

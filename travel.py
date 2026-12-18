@@ -1,4 +1,4 @@
-"""Eclipse 14 V6. One-day test case and seven-day travel organizer, in mm."""
+"""Eclipse 14 Travel V1. One-day test case and seven-day travel organizer, in mm."""
 import argparse
 import json
 import shutil
@@ -31,20 +31,22 @@ def prism(points, lo, hi):
     return cq.Workplane("XY").workplane(offset=lo).polyline(points).close().extrude(hi-lo).val()
 
 
-def drawer(label):
+def drawer(label, premium=False):
     """Separate the integral click spring from the wells with a continuous wall."""
-    body = m.double_d(m.DRAWER_R, TOP, 0, HEIGHT)
-    cavity = m.double_d(m.DRAWER_R-m.WALL, TOP-m.WALL, m.FLOOR, HEIGHT+1)
-    reserve = m.box(-30.0, 5.5, WEB-m.WALL, 19, 0, HEIGHT+2)
-    divider = m.box(-0.65, 0.65, -20, 20, 0, HEIGHT+2)
+    height = e.DRAWER_H_V4 if premium else HEIGHT
+    snap = m.SNAP_Z if premium else SNAP
+    body = m.double_d(m.DRAWER_R, TOP, 0, height)
+    cavity = m.double_d(m.DRAWER_R-m.WALL, TOP-m.WALL, m.FLOOR, height+1)
+    reserve = m.box(-30.0, 5.5, WEB-m.WALL, 19, 0, height+2)
+    divider = m.box(-0.65, 0.65, -20, 20, 0, height+2)
     wells = cavity.cut(reserve, divider)
     # Round inside corners and the transition to the floor for easier cleaning.
     wells = (cq.Workplane(obj=wells).edges("|Z").fillet(1.15)
              .faces("<Z").edges().fillet(1.0).val())
-    space = m.box(ROOT_X, 3.60, WEB, TOP-SPRING, -1, HEIGHT+1)
-    root = m.cyl((TOP-SPRING-WEB)/2, -1, HEIGHT+1, ROOT_X, (WEB+TOP-SPRING)/2)
-    gap = space.fuse(root, m.box(2.25, 3.60, WEB, 20, -1, HEIGHT+1))
-    nose = prism([(-2.12,17.35),(-0.34,TIP),(0.34,TIP),(2.12,17.35)],0,HEIGHT)
+    space = m.box(ROOT_X, 3.60, WEB, TOP-SPRING, -1, height+1)
+    root = m.cyl((TOP-SPRING-WEB)/2, -1, height+1, ROOT_X, (WEB+TOP-SPRING)/2)
+    gap = space.fuse(root, m.box(2.25, 3.60, WEB, 20, -1, height+1))
+    nose = prism([(-2.12,17.35),(-0.34,TIP),(0.34,TIP),(2.12,17.35)],0,height)
     # The paired stop and snap still run in separate lanes on the other column.
     flat = -TOP
     def ramp(z, reach):
@@ -55,51 +57,60 @@ def drawer(label):
     lug = lug.cut(ramp(m.LUG_LOW[0], m.LUG_REACH))
     outline = m.snap_profile(m.SNAP_H)
     bump = prism([(outline[0][0], flat+0.1)] + [(x,flat-d) for x,d in outline]
-                 + [(outline[-1][0],flat+0.1)], *SNAP).cut(ramp(SNAP[0],m.SNAP_H))
+                 + [(outline[-1][0],flat+0.1)], *snap).cut(ramp(snap[0],m.SNAP_H))
     # Day has one raised rib and night has two. Stay inside the helical bore.
     rails = []
     icons = []
     for angle, marks, icon in [(0,[0],m.sun_icon()), (180,[-1.55,1.55],m.moon_icon())]:
-        icons += m.engraved(icon,m.DRAWER_R,7,angle,0.45)
+        icons += m.engraved(icon,m.DRAWER_R,(height/2 if premium else 7),angle,0.45)
         if label:
-            icons += e.wrapped_text_kerned(label,3.50,m.DRAWER_R,12.7,angle,0.45)
+            icons += e.wrapped_text_kerned(label,3.50,m.DRAWER_R,height-2.5,angle,0.45)
         for y in marks:
             rail = m.box(24.6,25.38,y-0.65,y+0.65,0,2.65)
             rails.append(m.turned(rail,angle))
-    return body.cut(wells,gap,*icons).fuse(lug,bump,nose,*rails).clean()
+    part = body.cut(wells,gap,*icons).fuse(lug,bump,nose,*rails)
+    if premium:
+        # The larger PLA drawer gets a shorter spring section to reduce force.
+        # Open the relief to the top so no bridge forms above the flexure.
+        part = part.cut(m.box(ROOT_X+0.25,3,WEB+0.1,20,11.0,height+1))
+    return part.clean()
 
 
 def tracks(lo, hi, angle=0):
     return [m.turned(m.box(28.60,33,-2.35,2.35,lo,hi),a+angle) for a in KEYS]
 
 
-def foot():
-    blank = (cq.Workplane("XY").workplane(offset=-FOOT).circle(R).extrude(FOOT)
+def foot(premium=False):
+    depth = e.FOOT_EXT if premium else FOOT
+    blank = (cq.Workplane("XY").workplane(offset=-depth).circle(R).extrude(depth)
              .edges("<Z").chamfer(0.65).edges(">Z").chamfer(0.35).val())
     # Axial scallops leave continuous plastic beneath the grip.
-    flutes = [m.turned(m.cyl(1.65,-FOOT-1,1,R+0.95,0),a)
-              for a in range(0,360,10) if all(abs(a-b)>6 for b in KEYS)]
-    return blank.cut(*flutes,*tracks(-FOOT-1,1))
+    flutes = [m.turned(m.cyl(1.65,-depth-1,1,R+0.95,0),a)
+              for a in range(0,360,10) if premium or all(abs(a-b)>6 for b in KEYS)]
+    if premium:
+        return blank.cut(*flutes)
+    return blank.cut(*flutes,*tracks(-depth-1,1))
 
 
-def frame(n):
-    body = n*PITCH+m.SHELF
-    top = body+CAP
+def frame(n, premium=False):
+    pitch, cap_height, gap, snap = (m.PITCH, m.TOP_CAP, e.GAP_Z_V4, m.SNAP_Z) if premium else (PITCH,CAP,GAP,SNAP)
+    body = n*pitch+m.SHELF
+    top = body+cap_height
     columns = m.lobed(-0.6,top-1,m.LOBE_R).cut(m.box(-50,50,-m.FACE_Y,m.FACE_Y,-1,body+1))
-    shelves = [m.double_d(m.FRAME_R,m.FACE_Y+1,i*PITCH,i*PITCH+m.SHELF) for i in range(n+1)]
+    shelves = [m.double_d(m.FRAME_R,m.FACE_Y+1,i*pitch,i*pitch+m.SHELF) for i in range(n+1)]
     cap = (cq.Workplane("XY").workplane(offset=body).circle(m.FRAME_R)
-           .extrude(CAP).edges(">Z").chamfer(0.8).val())
+           .extrude(cap_height).edges(">Z").chamfer(0.8).val())
     key = m.helix_sector(body,top-1,m.KEY_PHASE,m.KEY_HALF,m.FRAME_R-0.6,m.LOBE_R+m.LOBE_AMP)
-    f = foot().fuse(columns,*shelves,cap,key).clean()
+    f = foot(premium).fuse(columns,*shelves,cap,key).clean()
     arrow = prism([(19.6,-1.6),(19.6,1.6),(23.4,0)],top-0.5,top+1)
     cuts = [m.turned(arrow,m.KEY_PHASE+m.HELIX_TURN*(top-1))]
     for i in range(n):
-        floor = i*PITCH+m.SHELF
-        dz = floor+GAP
-        ceiling = (i+1)*PITCH
+        floor = i*pitch+m.SHELF
+        dz = floor+gap
+        ceiling = (i+1)*pitch
         cuts.extend([m.box(-m.STOP_X,30,-m.FACE_Y-m.GROOVE_DEPTH,-m.FACE_Y+0.1,
                            dz+m.LUG_LOW[0]-0.65,dz+m.LUG_LOW[1]+0.65),
-                     *m.snap_channel(dz+SNAP[0]-0.65,ceiling-0.2),
+                     *m.snap_channel(dz+snap[0]-0.65,ceiling-0.2),
                      prism([(-2.35,17.65),(-0.57,18.70),(0.57,18.70),(2.35,17.65)],
                            floor-0.05,ceiling+0.05)])
     return f.cut(*cuts).clean()
@@ -182,7 +193,8 @@ def fit(f, shell, d, bumper, n):
     print(f"Seated clearance and stops passed. Nominal spring bend {TIP-m.FACE_Y:.2f} mm, beam strain {strain:.2%}")
 
 
-def print_frame(f, n):
+def print_frame(f, n, premium=False):
+    depth, pitch = (e.FOOT_EXT, m.PITCH) if premium else (FOOT, PITCH)
     mesh = f.copy()
     mesh.vertices = mesh.vertices @ p.TILT
     lo,hi = mesh.bounds
@@ -192,15 +204,15 @@ def print_frame(f, n):
     assert mesh.is_volume and mesh.body_count == 1
     x,y,z = ((mesh.triangles_center+shift)@p.TILT.T).T
     normal = mesh.face_normals @ p.TILT.T
-    bottom = (normal[:,2]<-0.99) & (abs(z+FOOT)<0.05)
-    high = (abs(x)>7)&(abs(x)<13)&(y<-21)&(z>n*PITCH-2)&(mesh.face_normals[:,2]<-0.4)
+    bottom = (normal[:,2]<-0.99) & (abs(z+depth)<0.05)
+    high = (abs(x)>7)&(abs(x)<13)&(y<-21)&(z>n*pitch-2)&(mesh.face_normals[:,2]<-0.4)
     protect = (z>0)&(abs(y)<20.3)&(np.hypot(x,y)<25.6)
     return mesh,shift,np.flatnonzero(bottom|high),np.flatnonzero(protect)
 
 
 def package(name, objects, plates, scratch, flex=False):
     folder = OUT/name
-    project = folder/f"Eclipse14-{name}-X1C.3mf"
+    project = folder/f"Eclipse14-Travel-V1-{name}-X1C.3mf"
     if not p.TEMPLATE.is_file():
         if scratch:
             raise FileNotFoundError("Supply an X1C template via ECLIPSE_TEMPLATE")
@@ -208,13 +220,13 @@ def package(name, objects, plates, scratch, flex=False):
     tmp = folder/"preset.tmp.3mf"
     shutil.copyfile(p.TEMPLATE,tmp)
     try:
-        stock = "Bambu TPU 95A HF @BBL X1C" if flex else "Bambu PETG HF @BBL X1C"
-        for slot,colour in enumerate(["#FF6845","#116F77"],1):
-            p.use_filament_preset(tmp,slot,stock,colour,{"filament_max_volumetric_speed":"5" if flex else "12"})
+        stock = "Generic TPU" if flex else "Bambu PETG HF @BBL X1C"
+        for slot,colour in enumerate(["#1C1C1C"] if flex else ["#FF6845","#116F77"],1):
+            p.use_filament_preset(tmp,slot,stock,colour,{"filament_max_volumetric_speed":"2.8" if flex else "10"})
         p.set_process(tmp,{**p.PROCESS,**p.BASELINE_SUPPORT,"enable_support":"0",
                            "brim_type":"no_brim","enable_prime_tower":"0",
-                           "sparse_infill_pattern":"gyroid","seam_slope_type":"none"})
-        e.write_multi_3mf(tmp,project,objects,"Eclipse 14 | "+name,
+                           **p.finish(flex)})
+        e.write_multi_3mf(tmp,project,objects,"Eclipse 14 Travel V1 | "+name,
                           "Travel prototype. Test dry fit with inert contents.",plates)
     finally:
         tmp.unlink(missing_ok=True)
@@ -265,7 +277,7 @@ def build(n, scratch=None, with_boot=True):
         flex.mkdir(exist_ok=True)
         cq.exporters.export(elastic,str(flex/"boot.step"))
         package("Boot",[e.PlateObject("Locking boot",1,1,np.eye(3),
-                [e.SubPart("Locking boot",bumper,1)],None)],{1:"TPU 95A HF external spool"},scratch,True)
+                [e.SubPart("Locking boot",bumper,1)],None)],{1:"Generic TPU external spool"},scratch,True)
 
 
 if __name__ == "__main__":

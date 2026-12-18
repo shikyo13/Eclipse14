@@ -534,7 +534,7 @@ def eclipse_bevel_meshes(outer_r: float) -> list[trimesh.Trimesh]:
     return out
 
 
-def lid_botanical_parts() -> tuple[trimesh.Trimesh, trimesh.Trimesh, trimesh.Trimesh, cq.Solid]:
+def lid_botanical_parts(spring=False) -> tuple[trimesh.Trimesh, trimesh.Trimesh, trimesh.Trimesh, cq.Solid]:
     """Builds the Botanical Luxe Lid and partitions it into 3 exact mating watertight meshes (in lid coordinates):
       - green_body_tm   (Matte Grass Green main shell with Helix side-click recesses)
       - purple_crown_tm (Silk+ Purple top 2.22 mm chamfer & crown face)
@@ -554,8 +554,8 @@ def lid_botanical_parts() -> tuple[trimesh.Trimesh, trimesh.Trimesh, trimesh.Tri
         m.lobed(z0 - 1, inner_top, m.LOBE_R + m.THREAD_GAP),
         m.helix_sector(z0 - 1, inner_top, m.KEY_PHASE, m.KEY_HALF + m.KEY_SLACK,
                        m.LOBE_R - m.LOBE_AMP - 0.3, m.LOBE_R + m.LOBE_AMP + m.THREAD_GAP + 0.15),
-        bayonet_seat(top),
-        m.cyl(m.POKE_R, inner_top - 0.5, inner_top + m.COVER_SKIN + 0.1),
+        *([m.cyl(5.6, top-0.48, top+1).cut(m.cyl(5.1, top-1, top+2, 1.5, 0))]
+          if spring else [bayonet_seat(top), m.cyl(m.POKE_R, inner_top-0.5, inner_top+m.COVER_SKIN+0.1)]),
         m.shell_band(MEDALLION_R + 1.2, MEDALLION_R + 2.1, top - 0.45, top + 1.0),
     ]
     for i in range(m.LEVELS):
