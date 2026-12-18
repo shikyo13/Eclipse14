@@ -130,6 +130,9 @@ def use_filament_preset(project, slot, name, colour, changes=None):
                 for key in ("filament_colour", "filament_multi_colour"):
                     s[key][slot - 1] = colour
                 s["filament_settings_id"][slot - 1] = name
+                # Bambu stores the preset identifier separately from its display name.
+                if settings.get("filament_id") and "filament_ids" in s:
+                    s["filament_ids"][slot - 1] = settings["filament_id"]
                 s["inherits_group"][slot] = base
                 s["different_settings_to_system"][slot] = ";".join(sorted(set(own) | set(changes)))
                 data = json.dumps(s, indent=4).encode()

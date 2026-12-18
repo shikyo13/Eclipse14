@@ -1,5 +1,36 @@
 # Eclipse 14
 
+## V6 Travel
+
+Two push-through organizers share a drawer mechanism and a removable ridged boot. The one-day case doubles as a fit test for the week. Both are independent builds. The [V5 magnetic edition](#v5-botanical-luxe) remains available.
+
+| Design | Wells | Closed height | Rigid parts | Magnets |
+|---|---:|---:|---:|---:|
+| V6 Day | 2 | 34.4 mm | 3 | 0 |
+| V6 Week | 14 | 138.8 mm | 9 | 0 |
+| V5 | 14 | 175.0 mm | 12 | 16 |
+
+Rigid cases are 59.6 mm across. The V6 boot adds 1.4 mm below the foot. Shorter drawers trade capacity for portability. CAD sections estimate 9.0 to 9.5 mL per well to the rim, compared with 11.8 mL for V5. Usable space depends on shape and headroom.
+
+### Print a first Travel set
+
+Use the Day project first. Print the frame, drawer and cover together in PETG HF. The Week project splits the frame, drawers and cover across three plates. The example palette uses teal for the housing and orange for the weekly drawers. Each plate uses one color. Keep the support paint and orientation intact. The weekly frame needs the manual tree settings to keep branches out of the drawer openings.
+
+The optional boot uses TPU 95A HF on a separate plate from the external spool. Use a compatible surface and release layer for the selected material. Check the project presets, bed and actual spools before printing. The example uses the X1 Carbon, 0.4 mm nozzle, 0.20 mm layers and High Temp Plate profile. The boot is a mechanical restraint. There is no rated dust, water, heat or child protection.
+
+1. Remove the frame raft and supports. Clear the drawer channels. Check for strings through the spring slot. The outer spring must flex freely while the inner wall stays intact.
+2. Insert each drawer moon first from the side where the lower lug groove opens. Point the two projecting stops into the grooved column, with the spring facing the opposite column. On Week, put SUN at the top through SAT at the bottom.
+3. Press the moon end to expose the day well or the sun end for night. One ridge marks day and two mark night. Push back to the center click. Verify both stops and check that the other well stays covered.
+4. Center the drawers. Align the cover and frame arrows and twist the cover to its seated click. The base and cover slots should line up. Slide the boot on from underneath with its two inside ribs in the slots until its lip seats against the foot. Peel down to remove before twisting open.
+
+**Test with inert contents only.** Before considering travel, check repeated closing, spring return, resistance to unintentional twisting and whether small dummy pieces migrate after shaking. Inspect for cracks or permanent deformation. The models are untested prints. Medication contact, cleaning, retention and safe storage temperatures have not been established. A more heat-resistant case cannot keep its contents cool.
+
+### Generate Travel
+
+Use the [Python environment below](#build-from-source). Run `python travel.py` to generate both variants under build/travel. Use `--days 1` or `--days 7` for one size. Supply an X1C project as ECLIPSE_TEMPLATE for Bambu Studio packaging. To slice locally run `python travel.py --slice C:/scratch/travel-test` with a new output folder. The generator checks seating, stop contact, spring relief, slide and twist positions, and nominal boot engagement. STEP solids precede the mesh-level cover click details. Use the 3MF for printing. The separate check_slice.py script targets V5.
+
+## V5 Botanical Luxe
+
 Botanical Luxe V5 is a seven-drawer day and night organizer. Push the moon end to open the day well, or the sun end to open the night well. A keyed twist cover follows the eclipse windows down the stack.
 
 **Prototype for empty fit tests.** The design uses 16 removable 9.6 × 3.18 mm N52 discs. Keep every magnet away from children. Swallowed magnets can cause severe injuries. See the [CPSC magnet warning](https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Magnets). This print has no child-resistant or medication-contact certification. Test with inert objects only. Stop if a magnet can escape, a latch cracks or the grip backs off.
