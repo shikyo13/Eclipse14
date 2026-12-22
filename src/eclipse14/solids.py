@@ -13,6 +13,13 @@ def outline(points):
     return CrossSection([np.asarray(points, float)], fillrule=FillRule.NonZero)
 
 
+def eight_sided(end, end_half, side, half_width):
+    """A rectangle with its corners cut to facets: flat ends at +-end, straight sides at +-half_width."""
+    quarter = [(end, end_half), (side, half_width)]
+    upper = quarter + [(-x, y) for x, y in quarter[::-1]]
+    return outline(upper + [(-x, -y) for x, y in upper])
+
+
 def disc(radius, x=0.0, y=0.0, sides=FINE):
     return CrossSection.circle(radius, sides).translate((x, y))
 

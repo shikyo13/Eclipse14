@@ -18,9 +18,9 @@ Each drawer has one bending arm on each side. The two are the same arm turned ha
 
 Why the sides are 40 degrees and the arms come in pairs: a nose on a slope pulls a drawer home only if the slope beats friction. With one arm, the drawer is also pressed against the far column, and that extra rubbing uses up the pull. At a friction of 0.3 and a 32 degree slope, one arm gives no pull at all. Two arms at 40 degrees still pull with 1.6 N at a friction of 0.4.
 
-The arm bends 1.8 mm at most. Solved as a solid, that stresses it to 18 N/mm², and a 40 N shove against the stop to 29 N/mm². PLA breaks at around 50. The side of the nose that meets the stop is upright, so pushing harder cannot make it climb over. The arms bend in the plane of the printed layers, which is the strong way.
+The arm bends 1.8 mm at most. Solved as a solid, that stresses it to 18 N/mm², and a 40 N shove against the stop to 29 N/mm². PLA breaks at around 50. The side of the nose that meets the stop is upright, so a shove presses it against the wall instead of up a slope. The arms bend in the plane of the printed layers, which is the strong way.
 
-The wall between a spring and its compartment is solid. Past the spring's free end it runs back out at 45 degrees, so a fingertip reaches every corner.
+An arm has room to bend 0.5 mm further than the crest asks. That covers a drawer pushed to one side, and one that prints 0.1 mm fat on every surface. The wall between a spring and its compartment is solid. Past the spring's free end it runs back out at 45 degrees, so a fingertip reaches every corner.
 
 Force scales with the arm's height, which changes neither the bend nor the stress. That is why the three test drawers differ only in height.
 
@@ -38,9 +38,13 @@ Day side goes down. The pads of the cover's click then grow from the wall instea
 
 ## The joints
 
-The foot and the cap push on and click. The frame's end is a plain faceted block with a rigid nub on two sides. In the socket, thin ribs crush by 0.12 mm so nothing can rock, and two straight bars bow over the nubs and drop behind them.
+The foot and the cap push on and click. The frame's end is a plain faceted block with a groove on two sides. In the socket, thin ribs crush by 0.12 mm so nothing can rock, and two bars, each with a bump in its middle, bow 0.5 mm to let the block past. The bumps then drop into the grooves and pull the shoulder tight. The bars stretch by 1.0 % on the way. By calculation a straight pull of about 70 N takes the foot off and 26 N the cap, before the grip of the ribs.
 
-The crown locks into the cover with an eighth of a turn, under a 45 degree edge, past a small click. Making it a separate part means the cover needs no bridged roof, and the second colour needs no filament changes.
+The bars print as bridges 27 to 30 mm long, and the first layers of a bridge sag. Nothing relies on them: each bump starts higher up the bar.
+
+The cap's wall can only be as thick as the valleys of its ridges allow. That is why its block is narrower than the shelf below. A slot in the block and a tongue in the cap let it on one way round only, since the cover would not pass a cap turned half a turn.
+
+The crown locks into the cover with an eighth of a turn, under a 45 degree edge. It turns freely until the last 9 degrees, where the back of each lug presses past a small rib. Making it a separate part means the cover needs no bridged roof, and the second colour needs no filament changes.
 
 ## The cover
 

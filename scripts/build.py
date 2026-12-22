@@ -1,7 +1,7 @@
 """Build the organizer: STL files, and a Bambu Studio project when a template is supplied.
 
     python scripts/build.py                                  the seven-day tower, into build/week
-    python scripts/build.py --size fit-test                  one level, with drawers in three spring strengths
+    python scripts/build.py --size fit-test                  one day, with drawers in three spring strengths
     python scripts/build.py --slice SCRATCH_FOLDER           also slice it and print times and weights
 
 ECLIPSE_TEMPLATE names an existing X1 Carbon project to take the printer profile from. To print with your own spools,
@@ -85,15 +85,16 @@ SPRING_CHOICES = (("SOFT", 6.0), ("MID", 8.0), ("FIRM", 10.0))  # arm heights
 
 
 def fit_test():
-    """One level to try before the full print: the foot and cap joints, and three spring strengths. A full cover from
-    any earlier version drops over it, so the closing click can be tried as well."""
+    """A one-day organizer to try before the full print: every joint and click, and three spring strengths."""
     items = [
         Item("Frame", frame.as_printed(frame.frame(1)), 1, BODY, FRAME_SETTINGS),
         Item("Foot", foot.foot(), 1, BODY),
         Item("Cap", flipped(cap.cap(1)), 1, BODY),
+        Item("Cover", flipped(cover.cover(1)), 2, BODY, seam=in_seam_groove),
+        Item("Crown", flipped(crown.crown(cover.edge_top(1))), 2, BODY),
     ]
     items += [Item(f"Drawer {label.lower()}", drawer.drawer(label, height), 1, BODY) for label, height in SPRING_CHOICES]
-    return items, {1: "One level, three spring strengths"}
+    return items, {1: "One day, three spring strengths", 2: "Its cover and crown"}
 
 
 SIZES = {"week": week, "fit-test": fit_test}
@@ -108,6 +109,8 @@ if __name__ == "__main__":
     parts, plate_names = SIZES[chosen.size]()
     folder = ROOT / "build" / chosen.size
     folder.mkdir(parents=True, exist_ok=True)
+    for earlier in folder.glob("*.stl"):
+        earlier.unlink()
     for part in parts:
         write_stl(folder / f"{part.name.lower().replace(' ', '-')}.stl", part.solid)
     print(f"{len(parts)} parts written to {folder}")

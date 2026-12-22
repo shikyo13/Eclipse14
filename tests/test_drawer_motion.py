@@ -6,7 +6,7 @@ import pytest
 from eclipse14 import cover, detent, drawer, frame
 from eclipse14 import dimensions as d
 from eclipse14.screw import screwed
-from eclipse14.solids import box, shared_volume, turned, union
+from eclipse14.solids import box, outline, shared_volume, turned, union
 
 FREE = 1e-3  # mm3
 
@@ -51,6 +51,23 @@ def test_arms_bend_as_far_as_the_feel_was_drawn_with(bay, along):
     assert clash(predicted + 0.03) < 0.02
     if predicted > 0.15:
         assert clash(predicted - 0.12) > 0.02
+
+
+def test_arms_have_room_to_bend_when_a_drawer_prints_fat():
+    """Bend an arm over the crest with the drawer pushed against that column, then add 0.1 mm to every surface: it
+    still stays off the wall behind it."""
+    fat = 0.1
+    arm, free_end = drawer._arm_plan()
+    over_crest = d.CREST_BEND + d.SIDE_GAP + fat  # fat column and nose, less the side play they use up
+    length = d.NOSE_OFFSET - d.ARM_ROOT
+    along = np.linspace(d.ARM_ROOT, free_end, 60)
+    u = (along - d.ARM_ROOT) / length
+    bend = over_crest * np.where(u <= 1, u**2 * (3 - u) / 2, 1 + 1.5 * (u - 1))
+    behind = np.column_stack([along, drawer.ARM_INSIDE - bend - fat])
+    walls = drawer.drawer().slice(d.ARM_HEIGHT / 2)
+    swept = outline(np.vstack([behind, np.column_stack([along, np.minimum(behind[:, 1] + 0.05, drawer.ARM_INSIDE)])[::-1]]))
+    past_root = outline([(d.ARM_ROOT + 1, -40), (40, -40), (40, 40), (d.ARM_ROOT + 1, 40)])
+    assert ((swept ^ past_root).offset(fat) ^ (walls - arm.offset(0.01))).area() < FREE
 
 
 @pytest.mark.parametrize("side", (1, -1))

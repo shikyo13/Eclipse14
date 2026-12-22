@@ -11,7 +11,7 @@ from manifold3d import JoinType, Manifold
 
 from . import dimensions as d
 from . import lettering
-from .solids import SMALL, bar_x, disc, outline, plate, rounded, single_body, turned, union
+from .solids import SMALL, bar_x, disc, eight_sided, outline, plate, rounded, single_body, turned, union
 
 FACE = d.SHELF_END - d.INSET  # each flat end, from the middle
 ARM_OUTSIDE = d.DRAWER_HALF_WIDTH - d.ARM_RECESS
@@ -37,8 +37,7 @@ def plan():
     reach = normal @ [d.SHELF_END, d.SHELF_END_HALF_WIDTH] - d.INSET
     front_half = (reach - normal[0] * FACE) / normal[1]
     side_half = (reach - normal[1] * d.DRAWER_HALF_WIDTH) / normal[0]
-    quarter = [(FACE, front_half), (side_half, d.DRAWER_HALF_WIDTH)]
-    return outline(quarter + [(-x, y) for x, y in quarter[::-1]] + [(-x, -y) for x, y in quarter] + [(x, -y) for x, y in quarter[::-1]])
+    return eight_sided(FACE, front_half, side_half, d.DRAWER_HALF_WIDTH)
 
 
 def drawer(day="", arm_height=d.ARM_HEIGHT) -> Manifold:

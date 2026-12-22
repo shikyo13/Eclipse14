@@ -16,6 +16,7 @@ from eclipse14 import dimensions as d  # noqa: E402
 from eclipse14.bambu_project import bed_places  # noqa: E402
 from eclipse14.toolpaths import Printed, printed_points  # noqa: E402
 
+WALL_GAP = 3.0  # degrees between neighbouring points of an unbroken outer wall
 LINE = 0.25  # half a printed line: how far plastic spreads from the path's middle
 
 
@@ -99,6 +100,16 @@ def main(folder):
         for side in (1, -1)
     ]
     expect("stop walls printed on both columns", min(stop) > 0.6, str(stop))
+
+    print("cap and foot")
+    outside = {
+        "Cap": (d.RIDGE_RADIUS - d.RIDGE_HEIGHT - 0.6, d.RIDGE_RADIUS + d.RIDGE_HEIGHT),
+        "Foot": (d.OUTER_RADIUS - 1.6, d.OUTER_RADIUS),
+    }
+    for name, item in ((item.name, item) for item in items if item.name in outside):
+        low, high = item.solid.bounding_box()[2], item.solid.bounding_box()[5]
+        gap = printed[name].widest_gap(outside[name], (1.2, high - low - 0.6))
+        expect(f"{name.lower()}: wall closed all the way round", gap < WALL_GAP, f"{gap:.1f} degrees")
 
     print("cover, crown end down")
     part = printed["Cover"]

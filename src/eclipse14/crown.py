@@ -12,11 +12,14 @@ RING_OUT, RING_IN = 22.4, 19.4  # the crown's ring below its face
 HOLE = 22.6  # hole through the cover's top edge
 POCKET = 24.4  # reach of the lugs' pockets
 LIP = 1.4  # straight part of the edge the lugs lock under; below it leans at 45 degrees
-LUG_PLAY = 0.05
-FACE_CHAMFER = 1.8
+LUG_PLAY = 0.2  # under the leaning edge, more than one printed layer
+FACE_CHAMFER = 1.2  # leaves an upright edge to grip
 LUG_TIP = POCKET - 0.25
-CATCH_RADIUS, CATCH_PRESS = 0.8, 0.2  # a rib in each pocket that a lug presses past, so the crown stays locked
+CATCH_RADIUS, CATCH_PRESS = 0.8, 0.25  # a rib in each pocket that a lug presses past, so the crown stays locked
 CATCH_BEHIND = 2.6  # degrees behind a locked lug
+HEEL = 6.0  # degrees at a lug's back end that meet the catch; the rest is set back and turns freely
+HEEL_PROUD = 0.3
+LEAD_IN = ((3.0, 0.45), (3.0, 0.2))  # degrees at a lug's front end, and how much lower each stands
 GRIP_RIBS, GRIP_RIB_RADIUS, GRIP_CRUSH = 6, 0.5, 0.10
 
 
@@ -27,7 +30,7 @@ def crown(body_top) -> Manifold:
     face = revolved([(0, body_top), (r, body_top), (r, top - FACE_CHAMFER), (r - FACE_CHAMFER, top), (0, top)])
     body = [face, ring(RING_IN, RING_OUT, low, body_top + 0.01)]
     for k in range(LUGS):
-        body.append(revolved(_lug_profile(body_top, low), LUG_SPAN, k * 360 / LUGS - LUG_SPAN / 2))
+        body += [turned(piece, k * 360 / LUGS) for piece in _lug(body_top, low)]
     for k in range(GRIP_RIBS):
         at = RING_OUT - GRIP_RIB_RADIUS + (HOLE - RING_OUT) + GRIP_CRUSH
         body.append(turned(cylinder(GRIP_RIB_RADIUS, body_top - LIP, body_top + 0.01, at, 0, 32), 30 + k * 360 / GRIP_RIBS))
@@ -75,8 +78,17 @@ def _lean(body_top, radius):
     return body_top - LIP - (radius - HOLE)
 
 
-def _lug_profile(body_top, low):
-    tip = LUG_TIP
+def _lug(body_top, low):
+    """One lug in sectors, front to back in the direction it locks: lead-in steps, plain middle, heel."""
+    at = -LUG_SPAN / 2
+    for degrees, lower in LEAD_IN:
+        yield revolved(_lug_profile(body_top - lower, low, LUG_TIP - HEEL_PROUD), degrees + 0.01, at)
+        at += degrees
+    yield revolved(_lug_profile(body_top, low, LUG_TIP - HEEL_PROUD), LUG_SPAN / 2 - at, at)
+    yield revolved(_lug_profile(body_top, low, LUG_TIP), HEEL, LUG_SPAN / 2 - HEEL)
+
+
+def _lug_profile(body_top, low, tip):
     return [
         (RING_IN + 1, low),
         (tip, low),
