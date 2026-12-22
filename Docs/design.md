@@ -38,7 +38,7 @@ Day side goes down. The pads of the cover's click then grow from the wall instea
 
 ## The joints
 
-The foot and the cap push on and click. The frame's end is a plain faceted block with a groove on two sides. In the socket, thin ribs crush by 0.12 mm so nothing can rock, and two bars, each with a bump in its middle, bow 0.5 mm to let the block past. The bumps then drop into the grooves and pull the shoulder tight. The bars stretch by 1.0 % on the way. By calculation a straight pull of about 70 N takes the foot off and 26 N the cap, before the grip of the ribs.
+The foot and the cap push on and click. The frame's end is a plain faceted block with a groove on two sides. In the socket, thin ribs crush by 0.06 mm so nothing can rock, and two bars, each with a bump in its middle, bow 0.5 mm to let the block past. The bumps then spring into the grooves with a click. The bars stretch by 1.0 % on the way. By calculation a straight pull of about 70 N takes the foot off and 26 N the cap, before the grip of the ribs.
 
 The bars print as bridges 27 to 30 mm long, and the first layers of a bridge sag. Nothing relies on them: each bump starts higher up the bar.
 
