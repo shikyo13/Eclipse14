@@ -1,5 +1,6 @@
 """Every part prints as turned by the build script, with no supports."""
 
+import numpy as np
 import pytest
 
 import build
