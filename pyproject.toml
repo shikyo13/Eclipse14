@@ -1,0 +1,10 @@
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E731"]
+per-file-ignores = { "scripts/*" = ["E402"], "tests/*" = ["E402"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

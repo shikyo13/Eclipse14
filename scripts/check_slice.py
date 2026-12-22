@@ -1,0 +1,115 @@
+"""Read the sliced seven-day project back and check what the printer will actually lay down.
+
+python scripts/build.py --slice FOLDER
+python scripts/check_slice.py FOLDER
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "src")]
+import build  # noqa: E402
+from eclipse14 import cover, detent, drawer  # noqa: E402
+from eclipse14 import dimensions as d  # noqa: E402
+from eclipse14.bambu_project import bed_places  # noqa: E402
+from eclipse14.toolpaths import Printed, printed_points  # noqa: E402
+
+LINE = 0.25  # half a printed line: how far plastic spreads from the path's middle
+
+
+def turn(box, side):
+    """The same box on the +Y side (1), or turned half a turn onto the -Y side (-1)."""
+    return box if side == 1 else (-box[1], -box[0], -box[3], -box[2])
+
+
+def main(folder):
+    items, plates = build.week()
+    places = bed_places(items, plates)
+    failures = []
+
+    def expect(what, good, detail=""):
+        print(f"  {'ok   ' if good else 'WRONG'} {what} {detail}")
+        if not good:
+            failures.append(what)
+
+    report = json.loads((folder / "result.json").read_text())
+    warnings = [plate.get("warning_message") for plate in report["sliced_plates"] if plate.get("warning_message")]
+    expect("no slicer warnings", not warnings, str(warnings or ""))
+    printed = {}
+    for plate in plates:
+        path = folder / f"plate_{plate}.gcode"
+        points, lengths = printed_points(path)
+        loads = re.findall(r"^M620 S(\d+)A", path.read_text(errors="replace"), re.M)
+        expect(f"plate {plate}: one filament", len({t for t in loads if int(t) < 16}) == 1, str(loads))
+        expect(f"plate {plate}: no support", not any(kind.startswith("Support") for kind in lengths))
+        for i, item in enumerate(items):
+            if item.plate == plate:
+                printed[item.name] = Printed(points, places[i])
+
+    print("drawers")
+    arm = (0.8, d.ARM_HEIGHT - 0.4)
+    middle = (drawer.ARM_INSIDE + drawer.ARM_OUTSIDE) / 2
+    for day in d.DAYS:
+        part = printed[f"Drawer {day}"]
+        beams = [part.within((-10, 3, middle - 0.7, middle + 0.7), arm), part.within((-3, 10, -middle - 0.7, -middle + 0.7), arm)]
+        gaps = [
+            part.within(turn((x0, x1, drawer.web_outside_at(x0) + LINE + 0.05, drawer.ARM_INSIDE - LINE - 0.05), side), arm)
+            for side in (1, -1)
+            for x0, x1 in ((-13, -8), (0, 6))
+        ]
+        tips = [
+            part.within((d.NOSE_OFFSET - 0.6, d.NOSE_OFFSET + 0.6, d.NOSE_FREE - 0.5, d.NOSE_FREE), arm),
+            part.within((-d.NOSE_OFFSET - 0.6, 0.6 - d.NOSE_OFFSET, -d.NOSE_FREE, 0.5 - d.NOSE_FREE), arm),
+        ]
+        expect(
+            f"{day}: both arms printed, free of the drawer, with their noses",
+            min(beams) == 1 and max(gaps) == 0 and min(tips) == 1,
+            f"{beams} {gaps} {tips}",
+        )
+
+    print("frame, lying on its day side: bed x runs up the tower, height is the way through")
+    part = printed["Frame"]
+    through = lambda x: d.SHELF_END - x  # height on the bed of a place along the slide
+    for level in range(d.LEVELS):
+        low = d.drawer_floor(level)
+        bay = part.within(
+            (low + LINE, low + d.DRAWER_HEIGHT - LINE, LINE - d.DRAWER_HALF_WIDTH, d.DRAWER_HALF_WIDTH - LINE), (0.3, 2 * d.SHELF_END)
+        )  # above the brim
+        glide = sorted((-7.0, -3.5))  # where a nose runs free, on the +Y side
+        track = [
+            part.within(
+                (low + 0.5, low + d.TALLEST_ARM - 0.5, *sorted((side * (d.COLUMN_FACE + LINE), side * (d.NOSE_FREE - LINE)))),
+                sorted(through(side * x) for x in glide),
+            )
+            for side in (1, -1)
+        ]
+        shelf = part.within((level * d.PITCH, level * d.PITCH + d.SHELF, -5, 5), (0.4, 2 * d.SHELF_END - 0.4))
+        expect(
+            f"bay {d.day_at(level)}: empty, both tracks clear where a nose runs free, shelf whole",
+            bay == 0 and max(track) == 0 and shelf == 1,
+            f"{bay:.3f} {track} {shelf:.2f}",
+        )
+    stop = [
+        part.within(
+            (d.drawer_floor(3) + 1, d.drawer_floor(3) + 8, *sorted((side * (d.COLUMN_FACE + 0.1), side * (d.NOSE_FREE - 0.4)))),
+            sorted((through(side * (detent.stop_wall() - 0.1)), through(side * (detent.stop_wall() - detent.STOP_WALL + 0.1)))),
+        )
+        for side in (1, -1)
+    ]
+    expect("stop walls printed on both columns", min(stop) > 0.6, str(stop))
+
+    print("cover, crown end down")
+    part = printed["Cover"]
+    top = cover.edge_top()
+    for level in range(d.LEVELS):
+        height = top - (d.drawer_floor(level) + d.DRAWER_HEIGHT / 2)
+        if cover.PHASES[d.LEVELS - 1 - level] is None:
+            expect(f"window {d.day_at(level)} open", part.within((26, 30, -3.4, 3.4), (height - 2.0, height + 2.0)) == 0)
+    print("everything as drawn" if not failures else f"{len(failures)} problems")
+    return len(failures)
+
+
+if __name__ == "__main__":
+    sys.exit(1 if main(Path(sys.argv[1])) else 0)
