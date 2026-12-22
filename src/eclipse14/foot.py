@@ -17,5 +17,5 @@ def foot() -> Manifold:
     body -= union([turned(flute, k * 360 / FLUTES) for k in range(FLUTES)])
     body -= joint.socket(joint.FOOT).mirror((0, 0, 1))
     crescent = (disc(9.0) - disc(8.0, 3.6, 0)).offset(-0.4).offset(0.4)
-    body -= lettering.on_top(crescent.mirror((1, 0)), lettering.ENGRAVE).mirror((0, 0, 1)).translate((0, 0, low + 0.0))
+    body -= lettering.on_top(crescent.mirror((1, 0)), lettering.ENGRAVE).mirror((0, 0, 1)).translate((0, 0, low))
     return single_body("foot", body)

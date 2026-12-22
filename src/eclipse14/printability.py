@@ -50,31 +50,17 @@ def _describe(piece: CrossSection, height, floating, below):
     return Unsupported(round(float(height), 2), round(piece.area(), 2), tuple(round(v, 1) for v in box), floating, round(float(reach), 1))
 
 
-def grouped(found, near=0.8):
-    """Join reports that belong to one feature climbing through several layers."""
-    groups = []
-    for item in found:
-        for group in groups:
-            last = group[-1]
-            if (
-                item.height - last.height < near
-                and item.box[0] < last.box[2] + 1
-                and last.box[0] < item.box[2] + 1
-                and item.box[1] < last.box[3] + 1
-                and last.box[1] < item.box[3] + 1
-            ):
-                group.append(item)
-                break
-        else:
-            groups.append([item])
-    return groups
-
-
-def report(name, solid, **options):
-    lines = []
-    for group in grouped(overhangs(solid, **options)):
-        kind = "FLOATS" if any(item.floating for item in group) else "overhang"
-        size = f"{len(group)} layers, {max(i.area for i in group)} mm2, reach {max(i.reach for i in group)} mm"
-        x0, y0, x1, y1 = group[0].box
-        lines.append(f"{name}: {kind} from {group[0].height} mm, {size}, at x {x0}..{x1}, y {y0}..{y1}")
-    return lines
+def thin_places(solid, thinnest, layer=LAYER, speck=0.15):
+    """Where a layer holds something narrower than `thinnest`, as (height, area, box). The sharp tips that every
+    corner has are smaller than `speck`."""
+    z0, z1 = solid.bounding_box()[2], solid.bounding_box()[5]
+    found = []
+    for middle in np.arange(z0 + layer / 2, z1, layer):
+        here = solid.slice(middle)
+        kept = here.offset(-thinnest / 2, JoinType.Round, 2.0, 24).offset(thinnest / 2 + 0.01, JoinType.Round, 2.0, 24)
+        found += [
+            (round(float(middle - z0), 2), round(piece.area(), 2), tuple(round(v, 1) for v in piece.bounds()))
+            for piece in (here - kept).decompose()
+            if piece.area() > speck
+        ]
+    return found

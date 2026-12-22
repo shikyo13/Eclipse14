@@ -10,7 +10,7 @@ from manifold3d import Manifold
 from . import cover_click, detent, joint
 from . import dimensions as d
 from .screw import ridged
-from .solids import outline, plate, single_body, turned, union
+from .solids import eight_sided, outline, plate, single_body, turned, union
 
 LANE_ROOM = 0.4  # height of a track above the arm that runs in it
 
@@ -21,8 +21,7 @@ def as_printed(solid):
 
 
 def shelf_outline(grow=0.0):
-    quarter = [(d.SHELF_END, d.SHELF_END_HALF_WIDTH), (d.COLUMN_END, d.FACET_FOOT)]
-    shape = outline(quarter + [(-x, y) for x, y in quarter[::-1]] + [(-x, -y) for x, y in quarter] + [(x, -y) for x, y in quarter[::-1]])
+    shape = eight_sided(d.SHELF_END, d.SHELF_END_HALF_WIDTH, d.COLUMN_END, d.FACET_FOOT)
     return shape.offset(grow) if grow else shape
 
 
