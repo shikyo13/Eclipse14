@@ -7,7 +7,7 @@
 | `python scripts/build.py [--size week\|fit-test]` | STL files in `build/<size>`, and a Bambu Studio project if `ECLIPSE_TEMPLATE` is set |
 | `... --slice FOLDER` | Also slices it with Bambu Studio and prints time, weight and warnings |
 | `... --filaments FILE.json` | Uses your own spools: a list of two entries, body then accent, each with `preset`, `colour` and `changes` |
-| `python scripts/check_slice.py FOLDER` | Reads the sliced G-code back and checks springs, tracks, shelves, the walls of the foot and cap, windows, supports and filament |
+| `python scripts/check_slice.py FOLDER [--size week\|fit-test]` | Reads the sliced G-code back and checks springs, tracks, shelves, the walls of the foot and cap, windows, supports and filament |
 | `python scripts/check_stiffness.py` | Solves a spring arm for stiffness and stress |
 | `python scripts/render.py FOLDER --views pair side plates` | Pictures, with Blender |
 | `python scripts/draw_mechanism.py FILE.png` | The spring drawing in these documents |

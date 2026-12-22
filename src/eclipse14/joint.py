@@ -51,9 +51,8 @@ CAP = Joint(
 BUMP_PROUD = 0.65
 BUMP_HALF = 1.5  # half length of its flat top; short, so nearly the whole bar is free to bend
 BUMP_TOP = 0.3
-HOLD_SLOPE = 30.0  # degrees from flat: holds hard, and takes up any slack as the bump settles
+HOLD_SLOPE = 30.0  # degrees from flat: holds hard, and lets a bump that prints a little low still drop in
 PRESS = BUMP_PROUD - d.JOINT_GAP  # how far a bar bends to let the block past
-BEND_HOME = 0.15  # bend left in a bar once home, which keeps the shoulder pulled tight
 BAR_ROOM = PRESS + 0.6  # behind a bar; the extra is for parts that print fat
 GROOVE_SPARE = 0.3
 TIP_CHAMFER = 0.8
@@ -103,9 +102,10 @@ def bar(joint: Joint):
 
 
 def _groove(joint):
-    """Room for the bump. Its holding face is set so that the bar is still slightly bent when the shoulder meets."""
+    """Room for the bump. The two holding faces meet as the bar comes to rest, so a bump can spring all the way in and
+    is felt to click. The ribs, not the bars, keep the joint from rocking."""
     bottom = joint.half_width - PRESS - GROOVE_SPARE
-    inside, tip = joint.bar_inside + BEND_HOME, joint.bar_inside + BEND_HOME - BUMP_PROUD
+    tip = joint.bar_inside - BUMP_PROUD
     lead = joint.bump_from + BUMP_PROUD + 0.1
     held_at_tip = lead + BUMP_TOP
     rise = d.slope(HOLD_SLOPE)
@@ -116,7 +116,6 @@ def _groove(joint):
         (bottom, held_at_tip - (tip - bottom) * rise),
         (out, held_at_tip + (out - tip) * rise),
     ]
-    assert inside > joint.half_width  # the bump's root stays outside the block
     return bar_x(profile, -12, 12) ^ _tapered(BUMP_HALF + 0.5, bottom, out, joint.depth)
 
 

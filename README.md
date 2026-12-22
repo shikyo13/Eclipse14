@@ -11,7 +11,7 @@ A pill organizer for one week, with a day and a night compartment for each day. 
 | Printed parts | 12: frame, cover, crown, foot, cap and seven drawers |
 | Hardware, glue, supports | None |
 | Filament | 2 colours, one per plate, about 277 g |
-| Slicer's estimate, 0.16 mm layers on an X1 Carbon | 6 h 49 min and 5 h 19 min |
+| Slicer's estimate, 0.16 mm layers on an X1 Carbon | 6 h 48 min and 5 h 14 min |
 
 ## Print it
 
